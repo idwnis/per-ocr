@@ -7,8 +7,9 @@ One section per page, in page order:
 <box> <kind> <text>
 ```
 
-`<box>` is the blue number in front of the line on `tNN.png`. Boxes you don't list are not rendered
-(header bars — drawn as vectors from `book.json → header` —, pen marks, stains, text inside a cropped figure).
+`<box>` is the blue number in front of the line on `tNN.png`. Every box needs a line: mark boxes that are not
+printed text with `skip` (header bars — drawn as vectors from `book.json → header` —, pen marks, stains), so
+`build` can warn about boxes you forgot. Boxes inside a figure cropped with `F# img` and specks need nothing.
 Note each page's printed page number once, to set `header.page_offset`. Lines starting with `#` are comments.
 
 ## Line kinds
@@ -27,6 +28,7 @@ Note each page's printed page number once, to set `header.page_offset`. Lines st
 | `x` | free line placed exactly in its box: running head, page number, centred title, caption | at its box |
 | `X` | same, bold | at its box |
 | `img` | crop this box from the scan (formula, logo, signature, ornament) | at its box |
+| `skip` | not printed text on purpose (header bar, pen mark, stain, text an overlay draws); no text after it | not rendered |
 
 Non-line elements: `F<n> img` crops figure region F<n> (green on the sheet); `R<n> rule` draws rule
 R<n> (orange) as a level vector line — use it for footnote separators, not for pen underlines.

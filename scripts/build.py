@@ -76,6 +76,40 @@ def lint(pages):
     return [f'letters: {why} at ' + ', '.join(dict.fromkeys(w))[:120] for why, w in hits.items()]
 
 
+SPECK = (8, 12)    # boxes at most this wide and high (px) are specks / shadows, not text
+
+
+def coverage(pages, LJ, N):
+    """Warn about line boxes without text (forgotten lines) and text written into a speck box (box numbers
+    shifted from there on). Specks, boxes inside a figure cropped with `F# img`, and boxes marked `skip`
+    are fine."""
+    warn, missing = [], []
+    for p in range(1, N + 1):
+        pg = LJ['pages'][str(p)]; boxes, figs = pg['lines'], pg['figs']
+        rows = pages.get(p)
+        if rows is None:
+            warn.append(f'p{p}: no @{p} section in text.txt'); continue
+        listed = {k for k, _, _ in rows if isinstance(k, int)}
+        cropped = [figs[int(k[1:])] for k, kind, _ in rows
+                   if kind == 'img' and isinstance(k, str) and k[0] == 'F' and int(k[1:]) < len(figs)]
+        for k, kind, text in rows:
+            if isinstance(k, int) and k < len(boxes) and kind not in ('skip', 'img'):
+                x0, y0, x1, y1 = boxes[k]
+                if x1 - x0 <= SPECK[0] and y1 - y0 <= SPECK[1] and len(text.strip()) > 3:
+                    warn.append(f'p{p} box {k} is a speck ({x1 - x0}x{y1 - y0} px) but has text: '
+                                f'box numbers are probably shifted from here, check p{p} on its sheet')
+        for i, (x0, y0, x1, y1) in enumerate(boxes):
+            if i in listed or (x1 - x0 <= SPECK[0] and y1 - y0 <= SPECK[1]):
+                continue
+            if any(x0 >= f[0] - 5 and x1 <= f[2] + 5 and y0 >= f[1] - 5 and y1 <= f[3] + 5 for f in cropped):
+                continue
+            missing.append(f'{p}:{i}')
+    if missing:
+        warn.append(f'no text for {len(missing)} boxes (transcribe them, or write "<box> skip" if they are not '
+                    f'printed text): ' + ' '.join(missing[:30]) + (' ...' if len(missing) > 30 else ''))
+    return warn
+
+
 def segments(img, box, n):
     """Split a line box into n pieces at its n-1 widest blank column runs (running head + page number,
     several footnotes on one line). None when the box has fewer blank runs than needed."""
@@ -270,13 +304,15 @@ def run(work):
     WIDE = pick('wide_box', 0.402 * colw)
     ws_lo, ws_hi = lay['word_spacing']
 
-    html, warn = [], lint(pages)
+    html, warn = [], lint(pages) + coverage(pages, LJ, N)
     for p in range(1, N + 1):
         m = META[p - 1]; img = imgs[p]; H, W = img.shape
         pg = LJ['pages'][str(p)]
         boxes, figs, rules = pg['lines'], pg['figs'], pg['rules']
         rows, extra = [], []
         for k, kind, text in pages.get(p, []):
+            if kind == 'skip':
+                continue
             if kind == 'img':
                 src = figs[int(k[1:])] if isinstance(k, str) else boxes[k]
                 extra.append(crop_img(img, src, p, cfg)); continue

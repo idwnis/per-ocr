@@ -32,7 +32,10 @@ PO=~/.claude/skills/per-ocr/scripts/perocr.py   # run as: python3 -E -P "$PO" ..
    R0 rule
    ```
    - Copy the book exactly, typos and odd spellings included (e.g. «ژرفا‌اندیشی», «Selznik»). Never correct.
-   - Skip boxes that are not printed text (header bars, pen marks, stains, chart labels inside a figure you crop).
+   - Boxes that are not printed text (header bars, pen marks, stains, text drawn by an overlay) get `<box> skip`,
+     so the numbering stays visibly in step. Boxes inside a figure you crop (`F# img`) and tiny specks need nothing.
+   - Check the box number against the sheet for every line, especially after a skipped box: one slip shifts
+     every later line of the page into the wrong box.
    - Unsure about a letter, dot, ZWNJ (نیم‌فاصله), tanvin or digit? Note the box and carry on; at the end of the
      batch run one `python3 -E -P "$PO" zoom <work> <page> <box> <box> 2:<box> ...` — all doubtful lines enlarged in
      ONE image (~150 tokens per line). Don't reopen whole pages.
@@ -56,6 +59,8 @@ PO=~/.claude/skills/per-ocr/scripts/perocr.py   # run as: python3 -E -P "$PO" ..
    line starts in the scan; `not in body font` warnings name characters B Nazanin lacks (ه+ٔ is turned into
    ۀ and bullets are drawn in the Latin face automatically; anything else needs another spelling).
    `letters:` warnings name Arabic code points (ي ك ٣ …) or Latin digits in Persian lines: retype them.
+   `no text for N boxes` lists boxes you left out: transcribe them or mark them `skip`. `box K is a speck but
+   has text` means the box numbers shifted on that page: renumber from that line on.
    **OCR cross-check** (when `rapidocr` is installed): each line is also read by RapidOCR, and a 1–2 letter
    disagreement adds the line to the suspects as `ocr «your word»≠ocr«what it read»` (caught 83–93% of
    one-letter errors in tests, ~5% of lines flagged when the text was right). The OCR is the weaker reader
