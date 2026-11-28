@@ -3,7 +3,7 @@
 
   perocr.py prep    <input.pdf|image|folder> <work>   extract scans, detect lines, write t01.png... sheets
   perocr.py build   <work> [--out book_final.pdf] [--keep-previous]  render, finish, find suspect lines
-  perocr.py zoom    <work> <page> <box|F1|x0,y0,x1,y1> [--z 1.4]  enlarged crop (a whole line is ~150 tokens)
+  perocr.py zoom    <work> <page> <box|F1|x0,y0,x1,y1|p:box> ... [--z 1.4]  enlarged crops in ONE image (~150 tokens/line)
   perocr.py compare <work> <pages> [--scale 0.5]       scan | output side by side (e.g. 1,7)
   perocr.py proof   <work> <page>                      every line of one page: scan above render
   perocr.py diff    <work> [old.pdf]                   what changed since previous.pdf (crops only)
@@ -100,26 +100,53 @@ def cmd_build(a):
     if not os.path.exists(os.path.join(work, 'text.txt')):
         die(f'{work}/text.txt is missing: transcribe the t??.png sheets first')
     t0 = time.time()
-    import embolden
-    for n in embolden.ensure(work, cfg, find_font):   # book.json weights changed -> regenerate fonts
-        print('note:', n)
-    info = build.run(work)
+    import embolden, re
+    wf = os.path.join(work, 'weight.json')
+    auto = cfg['embolden']['body'] == 'auto'
+    calibrate = auto and not os.path.exists(wf)      # first build: measure the weight on the scan
+    for it in range(3 if calibrate else 1):
+        for n in embolden.ensure(work, cfg, find_font):   # book.json weights changed -> regenerate fonts
+            print('note:', n)
+        info = build.run(work)
+        html = os.path.join(work, 'book.html'); pp = os.path.join(work, 'book_print.pdf')
+        if os.path.exists(pp): os.remove(pp)
+        p1 = chrome(work, html, [f'--print-to-pdf={pp}'], 'chrome-prof')
+        p2 = chrome(work, html, ['--dump-dom'], 'chrome-prof2')
+        dom, _ = p2.communicate(); p1.wait()
+        open(os.path.join(work, 'book_dom.html'), 'wb').write(dom)
+        if not os.path.exists(pp): die('Chrome did not write the PDF')
+        n = finish.run(work, cfg, out)
+        sus, sheets, total = check.run(work, os.path.join(work, 'book_dom.html'), out, ocr=cfg['check']['ocr'])
+        d = json.load(open(os.path.join(work, 'check.json'), encoding='utf-8'))
+        if not calibrate:
+            break
+        em = embolden.resolve(work, cfg)['body']
+        px = float(re.search(rb'data-size_b="([\d.]+)"', dom).group(1)) if b'data-size_b' in dom else 30.0
+        st = d['stroke']
+        new = embolden.calibrate(em, st['scan'], st['render'], px) if st['scan'] else em
+        done = it == 2 or abs(new - em) < 0.0015
+        json.dump(dict(body=em if done else new, scan_stroke=st['scan'], render_stroke=st['render'],
+                       body_px=round(px, 2)), open(wf, 'w'))     # keep the weight the PDF was built with
+        if done:
+            break
     for w in info['warnings']: print('warning:', w)
-    html = os.path.join(work, 'book.html'); pp = os.path.join(work, 'book_print.pdf')
-    if os.path.exists(pp): os.remove(pp)
-    p1 = chrome(work, html, [f'--print-to-pdf={pp}'], 'chrome-prof')
-    p2 = chrome(work, html, ['--dump-dom'], 'chrome-prof2')
-    dom, _ = p2.communicate(); p1.wait()
-    open(os.path.join(work, 'book_dom.html'), 'wb').write(dom)
-    if not os.path.exists(pp): die('Chrome did not write the PDF')
-    n = finish.run(work, cfg, out)
-    sus, sheets, total = check.run(work, os.path.join(work, 'book_dom.html'), out)
-    d = json.load(open(os.path.join(work, 'check.json')))
+    if info['indent_fixed']:
+        f = info['indent_fixed']
+        print(f'auto-indent: {len(f)} line kinds corrected: ' + ', '.join(f[:12]) + (' ...' if len(f) > 12 else ''))
+    em = embolden.resolve(work, cfg)
+    if auto:
+        print(f"weight: body {em['body']} head {em['head']} (auto, weight.json; scan stroke {d['stroke']['scan']}px, "
+              f"render {d['stroke']['render']}px)" + (' — calibrated' if calibrate else ''))
     print(f'{out}  pages {info["pages"]}  ({time.time()-t0:.0f}s)  ToUnicode fixed {n}')
     print('median scaleX:', {k: round(v, 3) for k, v in d['median_sx'].items()}, 'indent', info['indent'], 'run_gap', info['run_gap'])
     print(f'lines {total}, suspects {len(sus)}' + (f' -> view {", ".join(os.path.basename(s) for s in sheets)}' if sheets else ''))
+    if d.get('ocr_msg'): print(d['ocr_msg'])
     for e in sus[:24]:
-        print(f"  {e['p']}:{e['id']} {e['kind']} {' '.join(e['why'])}")
+        o = ' '.join(f'«{a}»≠ocr«{b}»' for a, b in e.get('ocr', [])[:3])
+        print(f"  {e['p']}:{e['id']} {e['kind']} {' '.join(e['why'])}" + (f'  {o}' if o else ''))
+    oc = [f"{e['p']}:{e['id']}" for e in sus if e.get('ocr')]
+    if oc:
+        print(f'ocr suspects: check them in one image: zoom {work} ' + ' '.join(oc[:16]))
 
 
 def parse_box(work, page, spec):
@@ -130,13 +157,32 @@ def parse_box(work, page, spec):
 
 
 def cmd_zoom(a):
+    """One or more boxes -> one image. Items: <box> on <page>, or <page>:<box> (any page), F#/R#, x0,y0,x1,y1."""
     import cv2
-    work = os.path.abspath(a.work)
-    x0, y0, x1, y1 = parse_box(work, a.page, a.box)
-    g = cv2.imread(os.path.join(work, f'p{a.page:02d}.png'), 0)
-    c = g[max(0, y0 - a.pad):y1 + a.pad, max(0, x0 - a.pad):x1 + a.pad]
-    f = os.path.join(work, f'zoom_p{a.page:02d}_{a.box.replace(",", "-")}.png')
-    cv2.imwrite(f, cv2.resize(c, None, fx=a.z, fy=a.z, interpolation=cv2.INTER_CUBIC)); print(f)
+    from PIL import Image, ImageDraw
+    work = os.path.abspath(a.work); tiles = []
+    items = ([a.page] if ':' in a.page else []) + a.box
+    if not items: die('zoom: name at least one box')
+    for spec in items:
+        pg, sp = (int(spec.split(':')[0]), spec.split(':')[1]) if ':' in spec else (int(a.page), spec)
+        try:
+            x0, y0, x1, y1 = parse_box(work, pg, sp)
+        except (IndexError, KeyError, ValueError):
+            die(f'zoom: no box {sp} on page {pg}')
+        g = cv2.imread(os.path.join(work, f'p{pg:02d}.png'), 0)
+        c = g[max(0, y0 - a.pad):y1 + a.pad, max(0, x0 - a.pad):x1 + a.pad]
+        tiles.append((f'{pg}:{sp}', Image.fromarray(cv2.resize(c, None, fx=a.z, fy=a.z, interpolation=cv2.INTER_CUBIC))))
+    tag = tiles[0][0].replace(':', '_').replace(',', '-') + (f'_+{len(tiles) - 1}' if len(tiles) > 1 else '')
+    f = os.path.join(work, f'zoom_p{tag}.png')
+    if len(tiles) == 1:
+        tiles[0][1].save(f)
+    else:
+        W = max(t.width for _, t in tiles); S = Image.new('L', (W, sum(t.height + 16 for _, t in tiles)), 255)
+        dr, y = ImageDraw.Draw(S), 0
+        for lab, t in tiles:
+            dr.text((3, y + 2), lab, fill=0); y += 14; S.paste(t, (W - t.width, y)); y += t.height + 2
+        S.save(f)
+    print(f)
 
 
 def page_img(doc, i, scale):
@@ -200,7 +246,7 @@ def main():
     sp = ap.add_subparsers(dest='cmd', required=True)
     p = sp.add_parser('prep'); p.add_argument('input'); p.add_argument('work')
     p = sp.add_parser('build'); p.add_argument('work'); p.add_argument('--out'); p.add_argument('--no-previous', action='store_true')
-    p = sp.add_parser('zoom'); p.add_argument('work'); p.add_argument('page', type=int); p.add_argument('box')
+    p = sp.add_parser('zoom'); p.add_argument('work'); p.add_argument('page'); p.add_argument('box', nargs='*')
     p.add_argument('--z', type=float, default=1.4); p.add_argument('--pad', type=int, default=10)
     p = sp.add_parser('compare'); p.add_argument('work'); p.add_argument('pages'); p.add_argument('--scale', type=float, default=0.5)
     p = sp.add_parser('proof'); p.add_argument('work'); p.add_argument('page', type=int)

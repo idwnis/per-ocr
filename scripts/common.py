@@ -14,12 +14,15 @@ DEFAULTS = {
         "latin": "Times New Roman",        # Latin runs [[...]] and kind L
         "banner": ["Vazirmatn-Medium.ttf", "Vazirmatn-Bold.ttf"],  # headers, overlays, figures
     },
-    "embolden": {"body": 0.0068, "head": 0.0175, "latin": 0},   # outline growth in em (latin 0 = font as is)
+    # outline growth in em (negative thins; latin 0 = font as is). body "auto": measured on the scan by the
+    # first build and kept in <work>/weight.json; head "auto" = body + 0.0107
+    "embolden": {"body": "auto", "head": "auto", "latin": 0},
     "lines": {                     # line detection (scan pixels at scale 1 = ~14px median glyph)
         "scale": "auto", "block": 41, "c": 22, "right_margin": 0.945,
     },
     "layout": {
         "indent": "auto",          # first-line indent of kinds i/ir (px)
+        "auto_indent": True,       # correct j<->i / r<->ir from where the line starts in the scan
         "run_gap": "auto",         # baseline gap that ends a run of evenly spaced body lines (px)
         "full_line": "auto",       # min width of a line used for skew fitting (px)
         "wide_box": "auto",        # boxes wider than this are centred on the box, not on the text
@@ -27,6 +30,7 @@ DEFAULTS = {
         "rule_width": 1.6, "rule_color": "#333",
         "text_color": "#111",
     },
+    "check": {"ocr": "auto"},      # RapidOCR letter cross-check: "auto" = when installed, true = warn if missing, false = off
     "header": None,                # null, or {"style": "banner", ...} (see references/book-json.md)
     "overlays": {},                # {"page": ["file.svg", ...]} SVG fragments in scan pixels
     "box_override": {},            # {"page:box": {"x0": 835}}

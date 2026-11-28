@@ -35,6 +35,11 @@ R<n> (orange) as a level vector line — use it for footnote separators, not for
 - `[[Latin text]]` Latin run inside a Persian line (Times New Roman, isolated LTR): `است [[(Selznik, 1966, p. 352)]].`
 - `^۱^` superscript (footnote reference).
 - `{gap}` fixed space after a list number: `۱-{gap}سطح سازمانی: ...`
+- **2+ spaces** in an `x`, `X`, `L` or `f` line split it into pieces, each placed at its own spot in the scan
+  (running head and page number, several footnotes on one line): `0 x ۸۶   مدیریت منابع انسانی پیشرفته`,
+  `24 L 1. Torrington   2. devolution`. Write the pieces in reading order (RTL: rightmost first).
+- Bullets: write `•` for any round bullet (●, small grey dot); it is drawn in the Latin face because
+  B Nazanin has no bullet glyph.
 - `{b}...{/b}` bold words inside a body line (whole bold lines: use `S`).
 - `{u}...{/u}` underline; only rendered when `remove_handwriting` is false (pen underlines).
 
@@ -46,4 +51,6 @@ R<n> (orange) as a level vector line — use it for footnote separators, not for
   The suspect check cannot see swapped digits.
 - Repeated words are easy to skip («افراد در سازمان در قالب»): the suspect check usually catches it.
 - Punctuation at a line end (، vs .) is small at sheet resolution: zoom when the sentence is ambiguous.
-- Kinds: a line that reaches both margins is `j`/`i` even if it ends a paragraph.
+- Kinds: a line that reaches both margins is `j`/`i` even if it ends a paragraph. Indents (paragraph starts,
+  bullet items) are corrected by `build` (`layout.auto_indent`), so `j` vs `i` needs no zooming.
+- `هٔ` may be typed with U+0654; it is written as `ۀ` when the font lacks U+0654 (same text when searched).

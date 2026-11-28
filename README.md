@@ -24,18 +24,21 @@ scan ──prep──► line boxes + numbered low-res sheets (t01.png …)
       build ──► HTML laid out in scan pixels ──► Chrome print ──► vector downscale
                 ──► ToUnicode repair ──► book_final.pdf
                 ──► suspect-line check (scan vs render) ──► suspects_1.png
+                ──► OCR cross-check (RapidOCR, optional) ──► wrong letters / dots / digits
 ```
 
 - **Layout from measurement:** each style gets one font size: the median ratio between the measured box width and the natural text width. Full lines are justified with bounded word spacing plus `scaleX`. Baselines come from the ink profile and are deskewed with a per-page slope fit. Line pitch is evened within runs of body text.
 - **Weight:** the glyph outlines are thickened, not stroked, so the text is stored only once.
 - **Non-text elements:** they are either cropped from the scan (cleaned) or redrawn as SVG overlays. Horizontal rules are redrawn as vectors.
-- **Token-lean:** one command per step, short summaries, and about 600 image tokens per page to transcribe. Re-reading is targeted: only lines whose word gaps don't match the scan are shown again.
+- **Token-lean:** one command per step, short summaries, and about 600 image tokens per page to transcribe. Re-reading is targeted: only lines whose word gaps don't match the scan, or whose letters disagree with an offline OCR, are shown again, all in one zoom image.
+- **Fewer calls:** most of the token cost is the context being re-read on every call (about 97% in a 4-page test), so pages are transcribed in batches of 2–3 and zooms are batched.
 
 ## Install
 
 ```bash
 git clone https://github.com/idwnis/per-ocr ~/.claude/skills/per-ocr
 pip install pymupdf opencv-python numpy pillow fonttools
+pip install "rapidocr[rtl]" onnxruntime    # optional: OCR cross-check for wrong letters (no tokens, offline)
 ```
 
 You also need:
@@ -54,7 +57,7 @@ The skill runs these for you. All commands are `python3 -E -P scripts/perocr.py 
 |---|---|
 | `prep <input> <work>` | Extracts the scans (PDF, an image or a folder of images), detects lines, figures and rules, and writes the transcription sheets |
 | `build <work>` | Renders and finishes `book_final.pdf`, then lists suspect lines |
-| `zoom <work> <page> <box>` | Shows an enlarged crop of one line or region, for doubtful letters |
+| `zoom <work> <page> <box> [<box> … <page>:<box>]` | Enlarged crops of one or more lines or regions in one image, for doubtful letters |
 | `compare <work> 1,7` | Puts the scan and the output side by side |
 | `proof <work> <page>` | Shows every line of a page, scan above render |
 | `diff <work>` | Shows crops of what changed since the previous build |
@@ -82,7 +85,8 @@ These tests used an 11-page CamScanner chapter (the reference job this skill was
   | p9 | 0.50 | 0.96% |
 
   On p4 the miss was two skipped repeated words, and the suspect check flagged it. On p9 the misses were multi-level numbering order.
-- **Suspect check:** it flagged 11 of 12 injected word errors, with 2–3 false alarms in 237 lines. It does not catch a single wrong letter.
+- **Suspect check:** it flagged 11 of 12 injected word errors, with 2–3 false alarms in 237 lines. On its own it does not catch a single wrong letter.
+- **OCR cross-check** (4 pages, 96 lines, one error injected per line): it caught 93% of random wrong letters and 81% of realistic dot confusions (ب/ت/ن, ر/ز, س/ش, ک/گ). It flagged 3 correct lines. It does not catch one extra or missing letter.
 - **Other input:** page images at a different resolution, with a visible page-edge shadow. They are normalised automatically, and the line boxes match the original detection.
 
 ## Limits

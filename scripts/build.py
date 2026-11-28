@@ -3,7 +3,7 @@
 Every page is laid out in the pixel space of its scan, so a box from lines.json can be used as-is.
 fit.py later scales the printed pages to the real page size.
 """
-import json, re, base64, os, io, sys
+import json, re, base64, os, io, sys, unicodedata
 import numpy as np, cv2
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -37,6 +37,125 @@ def line_slope(img, box):
     return best[1]
 
 
+BULLETS = '•●◦▪■'
+
+
+def glyph_fix(t, cmap, where, warn):
+    """Use characters the body font has: ه+ٔ (U+0654) -> ۀ etc. when U+0654 is missing (NFC, lossless);
+    bullets are drawn in the Latin face (rich()). Anything else missing is reported once per page/line."""
+    if 0x654 not in cmap:
+        t = unicodedata.normalize('NFC', t)          # ا/و + ٔ -> أ ؤ
+        for a, b in (('هٔ', 'ۀ'), ('یٔ', 'ئ'), ('ئ', 'ئ')):   # not composed by NFC
+            if ord(b) in cmap:
+                t = t.replace(a, b)
+    plain = re.sub(r'\[\[.*?\]\]|\{/?\w+\}|\^|<[^>]*>', '', t)
+    miss = sorted({ch for ch in plain if ord(ch) not in cmap and ch not in BULLETS and ch not in ' ‌‍'})
+    if miss:
+        warn.append(f'{where}: not in body font: ' + ' '.join(f'{c} U+{ord(c):04X}' for c in miss))
+    return t
+
+
+# characters that look right on a sheet but are the wrong code point for Persian text
+LINT = {'\u064a': 'Arabic yeh (use ی U+06CC)', '\u0649': 'alef maksura (use ی U+06CC)', '\u0643': 'Arabic kaf (use ک U+06A9)',
+        '\u0629': 'teh marbuta (ok only if the book prints ة)', '\u0640': 'tatweel',
+        **{chr(0x660 + d): 'Arabic-Indic digit (use ۰-۹)' for d in range(10)}}
+
+
+def lint(pages):
+    """Warn (never fix) about Arabic code points and Latin digits in Persian lines."""
+    hits = {}
+    for p, rows in pages.items():
+        for k, kind, t in rows:
+            if kind in ('L', 'img', 'rule'):
+                continue
+            body = re.sub(r'\[\[.*?\]\]|\^.*?\^|\{/?\w+\}', '', t)     # Latin runs and footnote refs may be Latin
+            for ch in body:
+                why = LINT.get(ch) or ('Latin digit in a Persian line' if ch.isascii() and ch.isdigit() else None)
+                if why:
+                    hits.setdefault(why, []).append(f'{p}:{k}')
+    return [f'letters: {why} at ' + ', '.join(dict.fromkeys(w))[:120] for why, w in hits.items()]
+
+
+def segments(img, box, n):
+    """Split a line box into n pieces at its n-1 widest blank column runs (running head + page number,
+    several footnotes on one line). None when the box has fewer blank runs than needed."""
+    x0, y0, x1, y1 = box
+    c = img[y0:y1, x0:x1]
+    ink = (c < (np.percentile(c, 2) + np.percentile(c, 60)) / 2).any(axis=0)
+    xs = np.nonzero(ink)[0]
+    if len(xs) == 0:
+        return None
+    gaps, run = [], None
+    for x in range(xs[0], xs[-1] + 1):
+        if not ink[x]:
+            run = run or [x, x]; run[1] = x
+        elif run:
+            gaps.append(run); run = None
+    if len(gaps) < n - 1:
+        return None
+    cut = sorted(sorted(gaps, key=lambda g: g[0] - g[1])[:n - 1])
+    edges = [xs[0]] + [v for g in cut for v in (g[0] - 1, g[1] + 1)] + [xs[-1]]
+    return [(x0 + edges[2 * i], x0 + edges[2 * i + 1] + 1) for i in range(n)]
+
+
+def margin_gaps(b, body, pitch):
+    """Distance of each body line's right edge inside the page's right margin (px, >0 = indented) and the
+    noise of the flush lines. The margin is fitted to the flush lines only (one-sided, iterated), with a
+    quadratic when there are enough of them, so scan tilt and page curl are not mistaken for indents."""
+    y = np.array([(b[k][1] + b[k][3]) / 2 for _, k, _ in body]); c = np.array([b[k][2] for _, k, _ in body], float)
+    band = 0.12 * pitch
+    best = None                         # start: the straight margin that most lines agree with (pairs)
+    for i in range(len(c)):
+        for j in range(i + 1, len(c)):
+            if y[j] == y[i]:
+                continue
+            m = (c[j] - c[i]) / (y[j] - y[i]); r = c - (c[i] + m * (y - y[i]))
+            score = (np.abs(r) < band).sum() - 1e-3 * (r > band).sum()
+            if best is None or score > best[0]:
+                best = (score, np.abs(r) < band)
+    keep = best[1] if best is not None and best[1].sum() >= 2 else np.ones(len(c), bool)
+    for _ in range(5):
+        deg = 2 if keep.sum() >= 10 else 1 if keep.sum() >= 4 else 0
+        res = c - np.polyval(np.polyfit(y[keep], c[keep], deg), y)
+        r = res[keep]; s = 1.4826 * float(np.median(np.abs(r - np.median(r))))
+        new = res > -max(3 * s, band)
+        if new.sum() < 2 or (new == keep).all():
+            break
+        keep = new
+    return -res, s
+
+
+def auto_indent(pages, LJ, pitch):
+    """Body lines whose right edge sits an indent inside the margin are i/ir; lines at the margin are j/r.
+    The indent is measured on the book; kinds are corrected only when clearly on one side
+    (> 0.6 of the indent -> indented; < 0.25 of it -> flush: a line starting with a narrow sign can sit
+    part of an indent in). Returns the changes."""
+    swap = {'j': 'i', 'r': 'ir', 'i': 'j', 'ir': 'r'}
+    per, cand, typed = [], [], []
+    for p, rows in pages.items():
+        b = LJ['pages'][str(p)]['lines']
+        body = [(n, k, kd) for n, (k, kd, _) in enumerate(rows) if isinstance(k, int) and k < len(b) and kd in BODY]
+        if len(body) < 4:
+            continue
+        g, s = margin_gaps(b, body, pitch)
+        per.append((p, rows, body, g))
+        cand += [v for v in g if max(4 * s, 0.12 * pitch) < v < 3 * pitch]
+        typed += [v for (_, _, kd), v in zip(body, g) if kd in ('i', 'ir') and 0 < v < 3 * pitch]
+    if len(cand) >= 3:
+        ind = float(np.median(cand))
+    elif len(typed) >= 3:
+        ind = float(np.median(typed))
+    else:
+        return []
+    fixed = []
+    for p, rows, body, g in per:
+        for (n, k, kd), v in zip(body, g):
+            indented = kd in ('i', 'ir')
+            if (not indented and 0.6 * ind < v < 3 * pitch) or (indented and v < 0.25 * ind):
+                rows[n] = (k, swap[kd], rows[n][2]); fixed.append(f'{p}:{k} {kd}→{swap[kd]}')
+    return fixed
+
+
 def rich(t, keep_hand):
     t = re.sub(r'\[\[(.*?)\]\]', r'<bdi dir="ltr" class="en">\1</bdi>', t)
     t = re.sub(r'\^(.*?)\^', r'<sup>\1</sup>', t)
@@ -46,7 +165,7 @@ def rich(t, keep_hand):
         t = t.replace('{u}', '<span class="u">').replace('{/u}', '</span>')
     else:
         t = t.replace('{u}', '').replace('{/u}', '')
-    return t
+    return re.sub(f'[{BULLETS}]', '<span class="blt">•</span>', t)   # B Nazanin has no bullet glyph
 
 
 # ---------- optional header style "banner": black bar + ornament + running title + page number ----------
@@ -124,20 +243,26 @@ def run(work):
     N = len(META)
     imgs = {p: cv2.imread(os.path.join(work, f'p{p:02d}.png'), 0) for p in range(1, N + 1)}
 
-    # ---- global geometry (column width, indent, line pitch) ----
-    colw, ind, pit = [], [], []
+    # ---- global geometry (line pitch, indent kinds, column width, indent) ----
+    pit = []
     for p, rows in pages.items():
         b = LJ['pages'][str(p)]['lines']
-        num = [(k, kd) for k, kd, _ in rows if isinstance(k, int)]
+        ys = [(b[k][1] + b[k][3]) / 2 for k, kd, _ in rows if isinstance(k, int) and k < len(b) and kd in BODY]
+        d = np.diff(ys); pit += list(d[d > 0])
+    pitch = float(np.median(pit)) if pit else 56.0
+    fixed = auto_indent(pages, LJ, pitch) if lay['auto_indent'] else []
+    colw, ind = [], []
+    for p, rows in pages.items():
+        b = LJ['pages'][str(p)]['lines']
+        num = [(k, kd) for k, kd, _ in rows if isinstance(k, int) and k < len(b)]
         rr = [b[k][2] for k, kd in num if kd in ('j', 'r', 'S')]
         ll = [b[k][0] for k, kd in num if kd in ('j', 'i')]
         if rr and ll:
             R0 = np.median(rr); colw.append(R0 - np.median(ll))
             ind += [R0 - b[k][2] for k, kd in num if kd in ('i', 'ir')]
-        ys = [(b[k][1] + b[k][3]) / 2 for k, kd in num if kd in BODY]
-        d = np.diff(ys); pit += list(d[d > 0])
     colw = float(np.median(colw)) if colw else 870.0
-    pitch = float(np.median(pit)) if pit else 56.0
+    from fontTools.ttLib import TTFont
+    cmap = TTFont(os.path.join(work, 'NazB.ttf')).getBestCmap()
     pick = lambda key, auto: auto if lay[key] == 'auto' else lay[key]
     INDENT = pick('indent', round(float(np.median(ind)) if ind else 27))
     RUN_GAP = pick('run_gap', round(1.34 * pitch))
@@ -145,7 +270,7 @@ def run(work):
     WIDE = pick('wide_box', 0.402 * colw)
     ws_lo, ws_hi = lay['word_spacing']
 
-    html, warn = [], []
+    html, warn = [], lint(pages)
     for p in range(1, N + 1):
         m = META[p - 1]; img = imgs[p]; H, W = img.shape
         pg = LJ['pages'][str(p)]
@@ -164,7 +289,21 @@ def run(work):
             a, b, c, d = boxes[k]
             ov = cfg['box_override'].get(f'{p}:{k}', {})
             a, c = ov.get('x0', a), ov.get('x1', c)
-            rows.append([k, kind, text, a, c, baseline(img, boxes[k], WIDE)])
+            base = baseline(img, boxes[k], WIDE)
+            if kind != 'L':
+                text = glyph_fix(text, cmap, f'p{p} box {k}', warn)
+            parts = re.split(r' {2,}', text.strip())
+            if kind in ('x', 'X', 'L', 'f') and len(parts) > 1:
+                # pieces separated by 2+ spaces are placed where the scan has them (no collapsed gaps)
+                segs = segments(img, [a, b, c, d], len(parts))
+                if segs:
+                    if kind != 'L':
+                        segs = segs[::-1]          # RTL: the first piece is the rightmost
+                    for i, (part, (sa, sc)) in enumerate(zip(parts, segs)):
+                        rows.append([k, kind, part, sa, sc, base, i])
+                    continue
+                warn.append(f'p{p} box {k}: {len(parts)} pieces but the scan has fewer gaps; placed as one line')
+            rows.append([k, kind, text, a, c, base, 0])
         sel = lambda kinds, i: [r[i] for r in rows if r[1] in kinds]
         R = float(np.median(sel(('j', 'r', 'S'), 4) or sel(BODY + ('S', 'H', 'B'), 4) or [W * .9]))
         Lm = float(np.median(sel(('j', 'i'), 3) or [R - colw]))
@@ -200,7 +339,7 @@ def run(work):
             run_.append(r)
         even()
         divs = []
-        for k, kind, text, a, c, base in rows:
+        for k, kind, text, a, c, base, seg in rows:
             right, left = c, a
             if kind in ('j', 'r', 'S', 'B', 'H'):
                 right = R
@@ -215,7 +354,7 @@ def run(work):
                 inner = '<span class="bul"></span>' + inner
             d = 'ltr' if kind == 'L' else 'rtl'
             divs.append(f'<div class="ln {TEXT_KINDS[kind]}" dir="{d}" data-p="{p}" data-id="{k}" data-k="{kind}" '
-                        f'data-l="{left:.1f}" data-r="{right:.1f}" data-b="{base}"><span class="t">{inner}</span><i class="strut"></i></div>')
+                        f'data-l="{left:.1f}" data-r="{right:.1f}" data-b="{base}" data-seg="{seg}"><span class="t">{inner}</span><i class="strut"></i></div>')
         svg = [f'<svg class="art" width="{W}" height="{H}" viewBox="0 0 {W} {H}">']
         if cfg['header'] and cfg['header'].get('style') == 'banner':
             svg.append(banner(p, W, cfg['header'], img))
@@ -285,6 +424,7 @@ html,body{{margin:0;padding:0;background:#fff}}
 sup{{font-size:.62em;line-height:0;vertical-align:.62em}}
 .gap{{display:inline-block;width:{22*LJ.get('scale', 1):.0f}px}}
 .bd{{font-family:'Head'}}
+.blt{{font-family:'{lat}';font-size:1.05em}}
 .u{{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}}
 .bul{{display:inline-block;width:18px;height:18px;margin-left:7px;
  background:radial-gradient(circle,{col} 0 2.6px,#fff 3.1px 5.2px,{col} 5.7px)}}
@@ -301,7 +441,7 @@ sup{{font-size:.62em;line-height:0;vertical-align:.62em}}
     open(os.path.join(work, 'book.html'), 'w', encoding='utf-8').write(
         f'<!doctype html><html lang="{cfg["language"]}"><head><meta charset="utf-8"><title>{title}</title>'
         f'<style>{css}</style></head><body>{"".join(html)}<script>{js}</script></body></html>')
-    return dict(pages=N, indent=INDENT, run_gap=RUN_GAP, pitch=pitch, colw=colw, warnings=warn)
+    return dict(pages=N, indent=INDENT, run_gap=RUN_GAP, pitch=pitch, colw=colw, warnings=warn, indent_fixed=fixed)
 
 
 if __name__ == '__main__':

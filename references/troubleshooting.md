@@ -18,6 +18,11 @@ Read the section you need; these were each discovered the expensive way.
   otherwise word gaps open up.
 - Baseline = row of maximum ink inside the box. Deskew: slope of every full line, linear fit of slope vs y,
   every baseline moved to a common x; then line pitch is evened inside each run of body text.
+- Measured on a light scan (book of 300 pages, 4 random pages): B Nazanin at +0.0068 rendered far too heavy,
+  at 0 still heavy; −0.006 matched by eye and by stroke measurement (scan 1.55 px, render 1.65 px).
+  Thinning only removes about half as much as the formula predicts, hence the iterative calibration.
+- B Nazanin lacks U+0654 (ٔ) and bullets (U+2022, U+25CF): Chrome drew them from a fallback font (boxes,
+  odd sizes). NFC does not compose ه+ٔ (ۀ decomposes to ە+ٔ), so build maps it explicitly.
 - Never use `-webkit-text-stroke` for weight: the text gets stored twice. Weight comes from `embolden.py`.
 - A line drawn too wide/narrow: its box probably includes a pen mark or speck → `box_override`, or a
   wrong kind (`r` vs `j`).
@@ -39,4 +44,13 @@ Read the section you need; these were each discovered the expensive way.
 - `suspects` = lines whose column-ink correlation with the scan is ≥0.25 below the page median, or whose
   scaleX deviates strongly from the style median. Measured: 11 of 12 injected word errors found, 2–3
   false alarms in 237 lines. A bold line in the scan rendered regular is also flagged (use `{b}`/`S`).
+- `ocr` suspects (scripts/ocrcheck.py): RapidOCR PP-OCRv5 Arabic reads each Persian line box; transcription
+  and OCR are compared as letter streams with spaces, ZWNJ, diacritics and letter variants folded. Only
+  1–2 letter substitutions count. Measured on 4 pages / 96 lines: 93% of random wrong letters and 81% of
+  dot confusions caught, 3 correct lines flagged. Tried and dropped: single extra/missing letters (the OCR
+  drops or adds one on ~22% of correct lines); using the OCR as a first draft (8–25% character errors,
+  no ZWNJ at all, whole lines skipped — Claude would rewrite nearly every line).
+  First run downloads RapidOCR's models (~40 MB) into the rapidocr package; then fully offline.
+- `letters:` warnings: Arabic yeh/kaf/teh marbuta/tatweel, Arabic-Indic digits or Latin digits in a Persian
+  line. They look identical on a sheet but break search; `build` never changes them by itself.
 - `diff` compares `previous.pdf` (saved automatically by each build) with the new output.

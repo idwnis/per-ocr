@@ -47,9 +47,28 @@ def run(work, src, body_em, head_em, head_src=None):
     return ok
 
 
+AUTO_START, HEAD_PLUS, LIMITS = 0.0068, 0.0107, (-0.008, 0.03)
+
+
+def resolve(work, cfg):
+    """book.json weights with "auto" replaced: body from <work>/weight.json (written by the first build)."""
+    em = dict(cfg['embolden'])
+    wf = os.path.join(work, 'weight.json')
+    if em['body'] == 'auto':
+        em['body'] = json.load(open(wf))['body'] if os.path.exists(wf) else AUTO_START
+    if em['head'] == 'auto':
+        em['head'] = round(em['body'] + HEAD_PLUS, 4)
+    return em
+
+
+def calibrate(em, t_scan, t_render, px):
+    """Next body weight: the outline grows 2*em*px per stroke; returns the clamped new em."""
+    return round(float(min(max(em + (t_scan - t_render) / (2 * px), LIMITS[0]), LIMITS[1])), 4)
+
+
 def ensure(work, cfg, find_font):
     """(Re)generate the emboldened fonts when book.json fonts/embolden changed. Returns notes."""
-    em = cfg['embolden']; fo = cfg['fonts']
+    em = resolve(work, cfg); fo = cfg['fonts']
     body, head = find_font(fo['body']), find_font(fo.get('head'))
     lat = find_font(fo['latin']) if em.get('latin', 0) else None
     stamp = dict(body=body, head=head, latin=lat, em=em)

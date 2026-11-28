@@ -6,7 +6,9 @@ Signals per rendered line:
   corr - correlation of the column ink profile (word shapes and gaps) of scan vs render,
          compared with the page median. Strongest signal: a missing, extra or wrong word moves
          the word gaps. Tested on 12 injected errors: 11 flagged, 2 false alarms in 237 lines;
-         a single wrong letter or dot is usually NOT caught.
+         a single wrong letter or dot is usually NOT caught by this.
+  ocr  - (optional, ocrcheck.py) RapidOCR reads each scan line; a 1-2 letter disagreement with the
+         transcription flags the word. Catches what corr cannot: wrong letters, dots, digits.
 Writes check.json and suspects_N.png (scan crop above render crop, labelled page:box).
 """
 import json, os, re, html as H
@@ -40,6 +42,15 @@ def corr(a, b, lag=10):
     return best
 
 
+def stroke(im):
+    """Mean stroke thickness in px (2 * ink area / outline length), ink threshold halfway paper-ink."""
+    t = (np.percentile(im, 2) + np.percentile(im, 60)) / 2
+    m = (im < t).astype(np.uint8)
+    cs, _ = cv2.findContours(m, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
+    per = sum(cv2.arcLength(c, True) for c in cs)
+    return 2 * m.sum() / per if per else 0.0
+
+
 def render_pages(pdf, meta):
     d = pymupdf.open(pdf); out = {}
     for i, m in enumerate(meta):
@@ -50,7 +61,7 @@ def render_pages(pdf, meta):
     return out
 
 
-def run(work, dom_file, pdf, max_show=24):
+def run(work, dom_file, pdf, max_show=24, ocr='auto'):
     meta = json.load(open(os.path.join(work, 'meta.json')))
     LJ = json.load(open(os.path.join(work, 'lines.json')))
     lines = parse_dom(H.unescape(open(dom_file, encoding='utf-8', errors='ignore').read()))
@@ -66,7 +77,16 @@ def run(work, dom_file, pdf, max_show=24):
         y0, y1 = b - 6, d + 6
         sc, rn = scans[e['p']][y0:y1, x0:x1], ren[e['p']][y0:y1, x0:x1]
         e['corr'] = round(corr(profile(sc), profile(rn)), 3)
+        if e['kind'] in ('j', 'i'):
+            e['stroke'] = (stroke(scans[e['p']][b:d, a:c]), stroke(ren[e['p']][b:d, a:c]))
         e['dev'] = round(e['sx'] / med.get(e['cls'], 1) - 1, 3)
+    # a line placed as several pieces (data-seg) is judged once, by its worst piece
+    one = {}
+    for e in lines:
+        key = (e['p'], e['id'])
+        if key not in one or abs(e['dev']) > abs(one[key]['dev']):
+            one[key] = e
+    lines = list(one.values())
     # scans differ in sharpness, so judge the correlation against its own page
     pmed = {p: float(np.median([e['corr'] for e in lines if e['p'] == p])) for p in {e['p'] for e in lines}}
     for e in lines:
@@ -78,8 +98,25 @@ def run(work, dom_file, pdf, max_show=24):
             why.append(f"sx{e['dev']:+.0%}")
         e['why'] = why
         e['score'] = round(max(0, drop) * 4 + dev / tol, 2)
+    ocr_msg = None
+    if ocr:
+        import ocrcheck
+        if ocrcheck.available():
+            from common import read_text
+            flags, ocr_msg = ocrcheck.run(work, read_text(os.path.join(work, 'text.txt')), LJ, scans)
+            for e in lines:
+                hit = flags.get((e['p'], e['id']))
+                if hit:
+                    e['why'].append('ocr'); e['ocr'] = hit; e['score'] = round(e['score'] + 1.5, 2)
+        elif ocr is True:
+            ocr_msg = 'ocr cross-check OFF: pip install "rapidocr[rtl]" onnxruntime'
+        else:
+            ocr_msg = 'ocr cross-check skipped (optional: pip install "rapidocr[rtl]" onnxruntime)'
     sus = sorted([e for e in lines if e['why']], key=lambda e: -e['score'])
-    json.dump(dict(median_sx=med, lines=lines), open(os.path.join(work, 'check.json'), 'w'))
+    st = np.array([e['stroke'] for e in lines if 'stroke' in e] or [[0, 0]])
+    weight = dict(scan=round(float(np.median(st[:, 0])), 3), render=round(float(np.median(st[:, 1])), 3))
+    json.dump(dict(median_sx=med, stroke=weight, ocr_msg=ocr_msg, lines=lines),
+              open(os.path.join(work, 'check.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     sheets = sheet(work, sus[:max_show], scans, ren, LJ)
     return sus, sheets, len(lines)
 
