@@ -10,7 +10,7 @@ are scaled by the sheet zoom; use `lines.json` or `zoom` crops to get exact valu
  "language": "fa",
  "input": "/abs/path/input.pdf",          // used by compare
  "options": {"remove_scanner_badge": true, "remove_handwriting": true},
- "fonts": {"body": "B-NAZANIN.TTF", "head": null, "latin": "Times New Roman",
+ "fonts": {"body": ["B-NAZANIN.TTF", "BNazanin.ttf"], "head": null, "latin": "Times New Roman",
            "banner": ["Vazirmatn-Medium.ttf", "Vazirmatn-Bold.ttf"]},
  "embolden": {"body": 0.0068, "head": 0.0175},   // outline growth (em) to match print weight
  "lines": {"scale": "auto", "block": 41, "c": 22, "right_margin": 0.945},
@@ -25,8 +25,9 @@ are scaled by the sheet zoom; use `lines.json` or `zoom` crops to get exact valu
 }
 ```
 
-`fonts.body` / `fonts.head` (kinds S/B/H/X; null = body face) and `embolden.*` are normally written by
-`perocr.py font <work>`. Names are file names searched in `per-ocr/fonts/` and the system font folders.
+`fonts.body` is a file name or a list (first one found). `fonts.head` is used for kinds S/B/H/X
+(null = body face, emboldened by `embolden.head`). Names are searched in `per-ocr/fonts/` and the
+system font folders. Change them only for a book set in another face.
 
 ## Options
 - `remove_scanner_badge` (default true): false copies the scanner app's badge image and its text

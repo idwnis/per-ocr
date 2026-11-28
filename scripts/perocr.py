@@ -7,8 +7,7 @@
   perocr.py compare <work> <pages> [--scale 0.5]       scan | output side by side (e.g. 1,7)
   perocr.py proof   <work> <page>                      every line of one page: scan above render
   perocr.py diff    <work> [old.pdf]                   what changed since previous.pdf (crops only)
-  perocr.py font    <work> [--dry-run]                 detect the book's body/heading typeface + weight
-  perocr.py fonts                                      re-index per-ocr/fonts/ after adding fonts
+  perocr.py fonts                                      list per-ocr/fonts/ into fonts/index.json
 
 Run with: python3 -E -P perocr.py ...   (-I hides user site-packages such as pymupdf)
 Every command prints a short summary; images are written into <work>, never printed.
@@ -82,25 +81,6 @@ def cmd_fonts(a):
     fa = [d for d in rows if d['persian']]
     print(f'{len(rows)} fonts indexed, {len(fa)} Persian ({len({d["shape"] for d in fa})} distinct designs), '
           f'{len(bad)} unreadable -> fonts/index.json')
-
-
-def cmd_font(a):
-    import fontdetect, embolden, logging
-    logging.getLogger('fontTools').setLevel(logging.ERROR)
-    work = os.path.abspath(a.work)
-    if not os.path.exists(os.path.join(work, 'text.txt')):
-        die('transcribe a few pages first: the detector renders lines from text.txt')
-    t0 = time.time()
-    r = fontdetect.run(work, apply=not a.dry_run)
-    if not r: die('need at least 3 plain full lines (kind j/i) in text.txt')
-    for k, v in r.items():
-        alt = ', '.join(f'{f} {c:.3f}' for c, _, f in v['ranking'][1:4])
-        print(f"{k}: {v['font']}  match {v['ranking'][0][0]:.3f}  embolden {v['em']}   (next: {alt})")
-    if not a.dry_run:
-        cfg = load_book(work)
-        embolden.run(work, find_font(cfg['fonts']['body']), cfg['embolden']['body'], cfg['embolden']['head'],
-                     find_font(cfg['fonts']['head']))
-        print(f'book.json updated, fonts regenerated ({time.time()-t0:.0f}s). Check with: compare <work> <page>')
 
 
 def chrome(work, html, extra, prof):
@@ -223,7 +203,6 @@ def main():
     p = sp.add_parser('proof'); p.add_argument('work'); p.add_argument('page', type=int)
     p = sp.add_parser('diff'); p.add_argument('work'); p.add_argument('old', nargs='?')
     p = sp.add_parser('fonts')
-    p = sp.add_parser('font'); p.add_argument('work'); p.add_argument('--dry-run', action='store_true')
     a = ap.parse_args()
     globals()['cmd_' + a.cmd](a)
 

@@ -50,8 +50,12 @@ def detect(g, s, block, c, right_margin):
     # page edges / shadows of photographed pages: columns inked over 25% of the page height (text <= 15%)
     col = cv2.dilate((keep > 0).sum(axis=0).astype(np.float32).reshape(1, -1), np.ones((1, 5), np.uint8)).ravel()
     edge = col > 0.25 * H
+    # shadow bands are often one big component (not in keep): use all ink, but only in the outer 8%
+    raw = cv2.dilate((b > 0).sum(axis=0).astype(np.float32).reshape(1, -1), np.ones((1, 5), np.uint8)).ravel()
+    outer = np.zeros(W, bool); outer[:int(W * .08)] = True; outer[int(W * .92):] = True
+    edge |= outer & (raw > 0.25 * H)
     if edge.any():
-        edge = cv2.dilate(edge.astype(np.uint8).reshape(1, -1), np.ones((1, odd(9 * s)), np.uint8)).ravel() > 0
+        edge = cv2.dilate(edge.astype(np.uint8).reshape(1, -1), np.ones((1, odd(15 * s)), np.uint8)).ravel() > 0
         keep[:, edge] = 0
     # figures / decorations: big components grown together
     figs = []

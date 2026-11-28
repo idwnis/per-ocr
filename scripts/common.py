@@ -9,7 +9,7 @@ DEFAULTS = {
     "input": "",
     "options": {"remove_scanner_badge": True, "remove_handwriting": True},
     "fonts": {
-        "body": "B-NAZANIN.TTF",           # Persian body face (emboldened copies are generated)
+        "body": ["B-NAZANIN.TTF", "BNazanin.ttf"],   # Persian body face, first one found (emboldened copies are generated)
         "head": None,                      # heading face (kinds S/B/H/X); null = body face
         "latin": "Times New Roman",        # Latin runs [[...]] and kind L
         "banner": ["Vazirmatn-Medium.ttf", "Vazirmatn-Bold.ttf"],  # headers, overlays, figures
@@ -62,9 +62,12 @@ def load_book(work):
 
 
 def find_font(name):
-    """Absolute path of a font file (file name, or family name such as 'Times New Roman')."""
+    """Absolute path of a font file (file name, or family name such as 'Times New Roman').
+    A list means: the first one that is found."""
     if not name:
         return None
+    if isinstance(name, list):
+        return next((p for p in map(find_font, name) if p), None)
     if os.path.isabs(name) and os.path.exists(name):
         return name
     cands = [name] if os.path.splitext(name)[1] else [name + ext for ext in ('.ttf', '.TTF', '.otf')]
