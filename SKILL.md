@@ -41,6 +41,8 @@ PO=~/.claude/skills/per-ocr/scripts/perocr.py   # run as: python3 -E -P "$PO" ..
    If the print looks heavier/lighter than the output, raise/lower `embolden.body` / `.head` / `.latin`
    (body 0.0068 suits a light scan, 0.016 a dark one); the next build regenerates the fonts.
    Defaults remove the scanner badge and handwriting (`options.remove_scanner_badge`, `options.remove_handwriting`).
+   Running heads with the black-bar banner: set `header` (titles + `page_offset`); everything else is
+   measured on the scan and drawn as vectors. Other running heads: `x` lines (+ `R# rule`).
    Non-text elements: `F# img` in text.txt crops them from the scan (cleaned); or draw them as SVG overlays.
    Reference: `references/book-json.md`.
 

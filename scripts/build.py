@@ -59,23 +59,28 @@ ORN = ('<path d="M385 95 L650 100 L650 395 L330 378 C340 358 362 345 390 334 C44
        '<circle cx="322" cy="299" r="19"/><circle cx="136" cy="292" r="19"/>')
 
 
-def banner(p, W, h):
-    spec = h.get('pages', {}).get(str(p))
+def banner(p, W, h, img):
+    if 'pages' in h:                   # explicit coordinates (pinned)
+        spec = h['pages'].get(str(p))
+    else:                              # measured on the scan
+        import header
+        spec = None if p in h.get('skip', []) else header.measure(img)
     if not spec:
         return ''
-    yc, edge, nx, tx = spec
+    yc, edge, nx, tx = spec[:4]
+    titles = h.get('titles', {})
     even = edge is not None            # even pages: bar on the left, ornament at its right end
     s = 1 / 8
     if even:
         ox = edge + 13
         orn = f'<g transform="translate({ox},{yc}) scale({-s},{s}) translate(0,-248)">{ORN}</g>'
         a, b = 0, ox - 80
-        title = f'<text class="ht" x="{tx}" y="{yc+7}" direction="rtl" text-anchor="end">{h.get("even_title", "")}</text>'
+        title = f'<text class="ht" x="{tx}" y="{yc+7}" direction="rtl" text-anchor="end">{titles.get(str(p), h.get("even_title", ""))}</text>'
     else:
-        ox = 115
+        ox = spec[4] if len(spec) > 4 and spec[4] else 115
         orn = f'<g transform="translate({ox},{yc}) scale({s}) translate(0,-248)">{ORN}</g>'
         a, b = ox + 80, W
-        title = f'<text class="ht" x="{tx}" y="{yc+7}" direction="rtl" text-anchor="start">{h.get("odd_title", "")}</text>'
+        title = f'<text class="ht" x="{tx}" y="{yc+7}" direction="rtl" text-anchor="start">{titles.get(str(p), h.get("odd_title", ""))}</text>'
     num = fa_digits(p + h.get('page_offset', 0))
     return (f'<rect x="{a}" y="{yc-19.2}" width="{b-a}" height="37.4" fill="#111"/>'
             f'<rect x="{a}" y="{yc+23.4}" width="{b-a+1}" height="2" fill="#111"/>{orn}'
@@ -213,7 +218,7 @@ def run(work):
                         f'data-l="{left:.1f}" data-r="{right:.1f}" data-b="{base}"><span class="t">{inner}</span><i class="strut"></i></div>')
         svg = [f'<svg class="art" width="{W}" height="{H}" viewBox="0 0 {W} {H}">']
         if cfg['header'] and cfg['header'].get('style') == 'banner':
-            svg.append(banner(p, W, cfg['header']))
+            svg.append(banner(p, W, cfg['header'], img))
         for f in cfg['overlays'].get(str(p), []):
             svg.append(open(os.path.join(work, f), encoding='utf-8').read())
         for e in extra:

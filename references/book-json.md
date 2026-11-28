@@ -49,12 +49,21 @@ head 0.026, latin 0.03. `build` regenerates the emboldened fonts by itself whene
   `Body`, `Head`. See `examples/fasl1/fig1-1.svg` and `chapter.svg`.
   Don't transcribe the text boxes covered by a crop or an overlay.
 
-## header (optional vector running head)
-`{"style": "banner", "even_title": "...", "odd_title": "...", "page_offset": 10,
-  "pages": {"2": [y_centre, ornament_edge_or_null, number_x, title_x], ...}}` — black bar with an
-ornament, white title and page number (`page + page_offset`, Persian digits). `null` edge = odd-page
-layout. Only for books with this kind of banner; otherwise transcribe running heads/page numbers as
-`x` lines and crop ornaments.
+## header (vector running head)
+```json
+"header": {"style": "banner", "even_title": "فصل سوم: انسان‌گرایان در مدیریت",
+           "odd_title": "تئوری‌های سازمان و مدیریت پیشرفته", "page_offset": 121,
+           "titles": {"5": "فصل چهارم: ..."}, "skip": [1]}
+```
+Black bar + ornament + white title + page number (`page + page_offset`, Persian digits). Position,
+side (title left = even-type), ornament, number and title x are **measured on each scan**
+(`scripts/header.py`); pages without a bar (chapter openers) are left empty automatically, `skip`
+forces it. `titles` overrides the running title per page (new chapter). Give `"pages": {"2": [y_centre,
+ornament_edge_or_null, number_x, title_x, ornament_x_odd]}` only to pin values by hand
+(examples/fasl1 does, to reproduce its reference exactly). Measured against those hand-tuned values:
+edge ±5px, number ±6px, title ±3px (one page 11px), bar height ±4px.
+Don't transcribe the header's line boxes. Books with another running-head design: transcribe it as
+`x` lines + `R# rule`, or crop it with `F# img`.
 
 ## Layout knobs (rarely needed)
 - `box_override` `"page:box": {"x0":…, "x1":…}` — trim a line box that swallowed a pen mark or speck.

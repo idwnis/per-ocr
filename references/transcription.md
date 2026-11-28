@@ -8,7 +8,8 @@ One section per page, in page order:
 ```
 
 `<box>` is the blue number in front of the line on `tNN.png`. Boxes you don't list are not rendered
-(header bars, pen marks, stains, text inside a cropped figure). Lines starting with `#` are comments.
+(header bars — drawn as vectors from `book.json → header` —, pen marks, stains, text inside a cropped figure).
+Note each page's printed page number once, to set `header.page_offset`. Lines starting with `#` are comments.
 
 ## Line kinds
 
