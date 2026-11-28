@@ -2,7 +2,8 @@
  "title": "تئوری‌های سازمان و مدیریت پیشرفته - فصل اول: کلیات (صفحه ۱۱ تا ۲۱)",
  "input": "",
  "options": {"remove_scanner_badge": true, "remove_handwriting": true},
- "layout": {"indent": 27, "run_gap": 75, "full_line": 500, "wide_box": 350},
+ "embolden": {"body": 0.0068, "head": 0.0175, "latin": 0},
+ "layout": {"indent": 27, "auto_indent": false, "run_gap": 75, "full_line": 500, "wide_box": 350},
  "header": {
   "style": "banner",
   "even_title": "فصل اول؛ کلیات",
