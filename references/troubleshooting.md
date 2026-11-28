@@ -7,7 +7,7 @@ Read the section you need; these were each discovered the expensive way.
   numpy, Pillow, fontTools. Not needed: reportlab, weasyprint, poppler, qpdf.
 - Chrome/Chromium/Edge is found automatically (macOS app paths, then `google-chrome`, `chromium` on PATH).
 - Fonts are searched in ~/Library/Fonts, /Library/Fonts, system font dirs, ~/.fonts, /usr/share/fonts and
-  `per-ocr/fonts/`. Missing B Nazanin stops `prep`; missing Vazirmatn only affects headers/overlays.
+  `per-ocr/fonts/` (subfolders too; the Latin font is loaded from there when not installed). Missing B Nazanin stops `prep`; missing Vazirmatn only affects headers/overlays.
 - Tesseract is not used. (Its `fas` model is not installed by default; downloading it needs the user's OK.)
 
 ## Layout

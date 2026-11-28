@@ -247,6 +247,13 @@ def run(work):
     for fam, f in [('Body', 'NazB.ttf'), ('Head', 'NazH.ttf')]:
         fonts += f"@font-face{{font-family:'{fam}';src:url('{f}')}}\n"
     lat = cfg['fonts']['latin']; col = lay['text_color']
+    lp = find_font(lat)            # also finds a copy in per-ocr/fonts/ when it isn't installed
+    if lp:
+        fam = os.path.splitext(os.path.basename(lat))[0] if os.path.splitext(lat)[1] else lat
+        fonts += f"@font-face{{font-family:'{fam}';src:local('{fam}'),url('{url(lp)}')}}\n"
+        lat = fam
+    else:
+        warn.append(f'latin font not found: {lat} (Chrome will substitute)')
     css = fonts + f'''
 @page{{size:{m0["page_w"]*K:.2f}px {m0["page_h"]*K:.2f}px;margin:0}}
 html,body{{margin:0;padding:0;background:#fff}}

@@ -40,7 +40,7 @@ pip install pymupdf opencv-python numpy pillow fonttools
 
 You also need:
 - **Google Chrome**, Chromium or Edge.
-- Fonts: **B Nazanin** (`B-NAZANIN.TTF`), **Times New Roman** and **Vazirmatn** (headers, figures). Put them in `~/Library/Fonts` (macOS) or `~/.fonts` (Linux). The fonts are not bundled.
+- Fonts: **B Nazanin** (`B-NAZANIN.TTF`), **Times New Roman** and **Vazirmatn** (headers, figures). Put them in the repo's [`fonts/`](fonts/) folder, or install them in `~/Library/Fonts` (macOS) or `~/.fonts` (Linux). Fonts in `fonts/` are used without installing them.
 
 Then ask Claude Code something like:
 
@@ -97,6 +97,7 @@ SKILL.md                 instructions Claude follows
 scripts/perocr.py        CLI (prep / build / zoom / compare / proof / diff)
 scripts/*.py, layout.js  pipeline modules
 references/              transcription format, book.json, troubleshooting
+fonts/                   drop .ttf/.otf files here (found before system fonts are needed)
 examples/fasl1/          config + SVG overlays of the reference book
 ```
 
