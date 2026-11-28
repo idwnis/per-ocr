@@ -73,7 +73,7 @@ The skill runs every step and reports the output path, the number of pages, any 
 | Fonts | **B Nazanin** (body), **Times New Roman** (Latin), **Vazirmatn** (headers and figures) |
 | `rapidocr`, `onnxruntime` | Optional. Offline OCR cross-check; uses no tokens |
 
-Put fonts in the repo's [`fonts/`](fonts/) folder, or install them in `~/Library/Fonts` (macOS) or `~/.fonts` (Linux). Fonts in `fonts/` are used without installing them. `prep` tells you what is missing.
+Fonts are **not included** (licenses). Install them in `~/Library/Fonts` (macOS) or `~/.fonts` (Linux), or drop them into the repo's [`fonts/`](fonts/) folder, which git ignores and which is used without installing. [`fonts/README.md`](fonts/README.md) says where to get each one. `prep` tells you what is missing.
 
 ## How it works
 
@@ -170,7 +170,7 @@ SKILL.md                 instructions Claude follows
 scripts/perocr.py        CLI (prep / build / zoom / compare / proof / diff / fonts)
 scripts/*.py, layout.js  pipeline modules
 references/              transcription format, book.json, troubleshooting
-fonts/                   .ttf/.otf files, used before system fonts
+fonts/                   your own .ttf/.otf files (git-ignored), used before system fonts
 examples/fasl1/          config and SVG overlays of the reference book
 ```
 
@@ -271,7 +271,7 @@ pip install "rapidocr[rtl]" onnxruntime   # اختیاری: بررسی آفلا�
 
 - **Claude Code** و **Python 3**
 - **Google Chrome**، Chromium یا Edge
-- قلم‌های **B Nazanin**، **Times New Roman** و **Vazirmatn**: آن‌ها را در پوشهٔ [`fonts/`](fonts/) بگذارید یا روی سیستم نصب کنید.
+- قلم‌های **B Nazanin**، **Times New Roman** و **Vazirmatn**: به‌خاطر مجوزها در مخزن نیستند. آن‌ها را روی سیستم نصب کنید یا در پوشهٔ [`fonts/`](fonts/) بگذارید (گیت آن را نادیده می‌گیرد). منبع هر قلم در [`fonts/README.md`](fonts/README.md) آمده است.
 
 ### استفاده
 
