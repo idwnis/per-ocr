@@ -1,0 +1,7 @@
+<!-- page 1 chapter opener, scan px (page width 1070) -->
+<polygon points="566,455 1070,455 1070,511 622,511" fill="#111"/>
+<polygon points="0,511 503,511 559,567 0,567" fill="#111"/>
+<polygon points="562,455 619,512 562,569 505,512" fill="#b4b4b4" stroke="#fff" stroke-width="6"/>
+<path d="M622 513 L563.5 571.5" stroke="#222" stroke-width="2" fill="none"/>
+<text class="c1" x="687" y="495" direction="rtl" text-anchor="middle">فصل اول</text>
+<text class="c2" x="447" y="547" direction="rtl" text-anchor="middle">کلیات</text>

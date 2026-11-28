@@ -1,0 +1,44 @@
+<!-- figure 1-1, page 7, scan px -->
+<svg x="100" y="140" width="890" height="450" viewBox="0 0 1691 855">
+<g stroke="#111" stroke-width="3.4" fill="none">
+<rect x="238" y="118" width="1404" height="534"/>
+<path d="M522 118V652"/>
+<path d="M808 118V652"/>
+<path d="M1085 118V652"/>
+<path d="M1366 118V652"/>
+<polyline stroke-width="3" points="238,649 314,581 330,585 341,574 355,580 370,567 392,575 405,562 420,570 437,560 455,566 470,555 488,561 502,550 520,556"/>
+<polyline stroke-width="3" points="520,556 598,486 614,491 624,479 638,485 653,472 675,480 688,468 704,474 724,465 745,470 759,459 773,465 790,458 806,462"/>
+<polyline stroke-width="3" points="806,462 880,392 897,398 906,384 920,390 935,379 950,385 960,373 980,379 1003,365 1022,374 1040,364 1052,370 1066,361 1085,365"/>
+<polyline stroke-width="3" points="1085,365 1161,295 1176,300 1186,289 1198,294 1215,279 1234,287 1248,274 1264,282 1285,271 1300,277 1320,267 1337,273 1350,265 1366,270"/>
+<polyline stroke-width="3" points="1366,270 1446,199 1462,204 1470,190 1484,198 1498,185 1513,193 1528,180 1545,186 1560,176 1580,184 1596,172 1614,180 1630,170 1642,176"/>
+<path d="M184 180V338 M182 430V593 M338 682H806 M1058 685H1522"/>
+</g>
+<g fill="#111">
+<path d="M184 172l-11 34h22z M182 600l-11-34h22z M310 678l36-11v22z M1548 686l-36-11v22z"/>
+</g>
+<text class="ch" x="382" y="103" font-size="34" direction="rtl" text-anchor="middle">مرحله ۱</text>
+<text class="ch" x="656" y="103" font-size="34" direction="rtl" text-anchor="middle">مرحله ۲</text>
+<text class="ch" x="936" y="103" font-size="34" direction="rtl" text-anchor="middle">مرحله ۳</text>
+<text class="ch" x="1224" y="103" font-size="34" direction="rtl" text-anchor="middle">مرحله ۴</text>
+<text class="ch" x="1510" y="103" font-size="34" direction="rtl" text-anchor="middle">مرحله ۵</text>
+<text class="ch" x="382" y="526" font-size="31" direction="rtl" text-anchor="middle">رشد از طریق خلاقیت</text>
+<text class="ch" x="420" y="607" font-size="31" direction="rtl" text-anchor="middle">بحران رهبری</text>
+<text class="ch" x="671" y="434" font-size="31" direction="rtl" text-anchor="middle">رشد از طریق هدایت</text>
+<text class="ch" x="670" y="532" font-size="31" direction="rtl" text-anchor="middle">بحران استقلال</text>
+<text class="ch" x="942" y="330" font-size="31" direction="rtl" text-anchor="middle">رشد از طریق واگذاری</text>
+<text class="ch" x="872" y="365" font-size="31" direction="rtl" text-anchor="middle">اختیارات</text>
+<text class="ch" x="938" y="445" font-size="31" direction="rtl" text-anchor="middle">بحران کنترل</text>
+<text class="ch" x="1225" y="252" font-size="29" direction="rtl" text-anchor="middle">رشد از طریق هماهنگی</text>
+<text class="ch" x="1227" y="360" font-size="31" direction="rtl" text-anchor="middle">بحران بوروکراسی</text>
+<text class="ch" x="1507" y="158" font-size="31" direction="rtl" text-anchor="middle">رشد از طریق همکاری</text>
+<text class="ch" x="1509" y="251" font-size="31" direction="rtl" text-anchor="middle">بحران بعدی؟!</text>
+<text class="ch" x="185" y="127" font-size="34" direction="rtl" text-anchor="middle">بزرگ</text>
+<text class="ch" x="140" y="397" font-size="34" direction="rtl" text-anchor="middle">سایز سازمان</text>
+<text class="ch" x="180" y="645" font-size="34" direction="rtl" text-anchor="middle">کوچک</text>
+<text class="ch" x="260" y="689" font-size="34" direction="rtl" text-anchor="middle">کم</text>
+<text class="ch" x="1602" y="698" font-size="34" direction="rtl" text-anchor="middle">زیاد</text>
+<text class="ch" x="919" y="693" font-size="34" direction="rtl" text-anchor="middle">عمر سازمان</text>
+<rect x="38" y="745" width="1618" height="62" fill="#a9a9a9"/>
+<rect x="38" y="815" width="1618" height="4" fill="#111"/>
+<text class="cap" x="851" y="789" direction="rtl" text-anchor="middle">شکل ۱-۱: فرآیند شکل‌گیری و رشد واحدهای سازمانی</text>
+</svg>

@@ -1,0 +1,22 @@
+{
+ "title": "تئوری‌های سازمان و مدیریت پیشرفته - فصل اول: کلیات (صفحه ۱۱ تا ۲۱)",
+ "input": "",
+ "options": {"remove_scanner_badge": true, "remove_handwriting": true},
+ "layout": {"indent": 27, "run_gap": 75, "full_line": 500, "wide_box": 350},
+ "header": {
+  "style": "banner",
+  "even_title": "فصل اول؛ کلیات",
+  "odd_title": "تئوری‌های سازمان و مدیریت پیشرفته",
+  "page_offset": 10,
+  "pages": {"2": [118, 925, 800, 55], "3": [103, null, 252, 1003], "4": [119, 938, 818, 52],
+            "5": [122, null, 253, 1003], "6": [134, 868, 756, 52], "7": [111, null, 250, 985],
+            "8": [121, 870, 758, 30], "9": [117, null, 249, 1012], "10": [106, 935, 815, 62],
+            "11": [119, null, 246, 995]}
+ },
+ "overlays": {"1": ["chapter.svg"], "7": ["fig1-1.svg"]},
+ "box_override": {"3:15": {"x0": 835}, "4:18": {"x0": 597}, "5:12": {"x0": 482}},
+ "erase": [],
+ "handwriting": [
+  {"page": 3, "box": [497, 1490, 740, 1515], "note": "pen underline under a footnote line"}
+ ]
+}

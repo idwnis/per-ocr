@@ -1,0 +1,60 @@
+---
+name: per-ocr
+description: Rebuild a scanned Persian (Farsi) book, chapter or document as a clean, searchable vector PDF that keeps the scan's exact layout — same pages, line breaks, line positions, page numbers, headings, footnotes and figures — with the text retyped by OCR, deskewed, and scanner badges / pen marks removed. Use whenever the user has a scanned or photographed Persian/Arabic-script PDF or page images (CamScanner, phone photos, scanner output) and wants OCR, a "text PDF", a retyped/rebuilt/clean copy, searchable or selectable text, or to "convert the scan to text with the same layout" — even if they don't say "OCR" or "per-ocr".
+---
+
+# per-ocr
+
+Scan → per-line boxes → you transcribe each page once → scripts rebuild every line in B Nazanin at
+its measured position and width → Chrome prints → vector PDF. The scripts are finished and tested;
+**run them, don't read or rewrite them**. All of them print a few summary lines only.
+
+```bash
+PO=~/.claude/skills/per-ocr/scripts/perocr.py   # run as: python3 -E -P "$PO" ...  (-E -P, not -I: needs user site-packages)
+```
+
+## Workflow
+
+1. **Prep** — `python3 -E -P "$PO" prep "<input.pdf|image|folder>" <work>`
+   Prints page count, lines per page, figure regions `F#` and rules `R#`. Writes `t01.png…` sheets.
+   It needs B Nazanin (`B-NAZANIN.TTF`), Times New Roman, Vazirmatn and Google Chrome; it says what is missing.
+
+2. **Transcribe** — open each `<work>/tNN.png` **once** and append its section to `<work>/text.txt`.
+   Format, line kinds and markup: `references/transcription.md` (read it before the first page).
+   ```
+   @3
+   15 H تعریف سازمان
+   16 i سازمان سیستم اجتماعی است که مرزهای نسبتاً مشخصی دارد و ...
+   R0 rule
+   ```
+   - Copy the book exactly, typos and odd spellings included (e.g. «ژرفا‌اندیشی», «Selznik»). Never correct.
+   - Skip boxes that are not printed text (header bars, pen marks, stains, chart labels inside a figure you crop).
+   - Unsure about a letter, dot, ZWNJ (نیم‌فاصله), tanvin or digit? `python3 -E -P "$PO" zoom <work> <page> <box>` shows that
+     one line enlarged (~150 tokens). Don't reopen whole pages.
+   - **Handwriting** (underlines, brackets, margin marks): don't transcribe it. When a pen mark may hide
+     printed text (e.g. a period under a hand-drawn parenthesis), zoom, write your best guess, and list it
+     for the final report. Add each mark to `book.json → handwriting` (page + scan-pixel box + note).
+
+3. **Configure** — edit `<work>/book.json`: `title`, figures, optional vector header/overlays, options.
+   Defaults remove the scanner badge and handwriting (`options.remove_scanner_badge`, `options.remove_handwriting`).
+   Non-text elements: `F# img` in text.txt crops them from the scan (cleaned); or draw them as SVG overlays.
+   Reference: `references/book-json.md`.
+
+4. **Build** — `python3 -E -P "$PO" build <work>` → `<work>/book_final.pdf` (~5 s for 10 pages). It prints warnings and
+   **suspect lines** (word gaps/widths that disagree with the scan: missing, extra or wrong words).
+   View only `suspects_N.png` (scan above render per line), fix `text.txt`, build again.
+   It does not catch a single wrong letter, swapped digits, or a wrong multi-level number — that is
+   why step 2 matters.
+
+5. **Look once** — `python3 -E -P "$PO" compare <work> 1,7 --scale 0.5` for 2–3 representative pages (first page, a page
+   with a figure/footnote). After later edits use `python3 -E -P "$PO" diff <work>` (crops of changed regions only)
+   instead of re-viewing pages. `python3 -E -P "$PO" proof <work> <page>` gives a full line-by-line sheet if really needed.
+
+6. **Report** to the user: output path, pages, suspects left, every handwriting guess, and anything
+   that is still approximate (figures cropped instead of redrawn, fonts substituted).
+
+## Token budget (why the workflow looks like this)
+- A sheet at the default 0.55 zoom costs ~600 image tokens; 0.5–0.62 gave 0–1% character errors in tests.
+  Re-reading pages, full-page comparisons and full proof sheets are what used to burn tokens.
+- Don't print scripts, `lines.json`, font lists or the HTML; the summaries say everything needed.
+- When the layout looks wrong, read `references/troubleshooting.md` before experimenting.

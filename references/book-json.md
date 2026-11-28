@@ -1,0 +1,56 @@
+# book.json
+
+`prep` writes a minimal file; everything missing falls back to the defaults below
+(`scripts/common.py → DEFAULTS`). Coordinates are **scan pixels** of `pNN.png` (the numbers on the sheets
+are scaled by the sheet zoom; use `lines.json` or `zoom` crops to get exact values).
+
+```jsonc
+{
+ "title": "PDF title metadata",
+ "language": "fa",
+ "input": "/abs/path/input.pdf",          // used by compare
+ "options": {"remove_scanner_badge": true, "remove_handwriting": true},
+ "fonts": {"body": "B-NAZANIN.TTF", "latin": "Times New Roman",
+           "banner": ["Vazirmatn-Medium.ttf", "Vazirmatn-Bold.ttf"]},
+ "embolden": {"body": 0.0068, "head": 0.0175},   // outline growth (em) to match print weight
+ "lines": {"scale": "auto", "block": 41, "c": 22, "right_margin": 0.945},
+ "layout": {"indent": "auto", "run_gap": "auto", "full_line": "auto", "wide_box": "auto",
+            "word_spacing": [-0.07, 0.22], "rule_width": 1.6, "rule_color": "#333", "text_color": "#111"},
+ "header": null,
+ "overlays": {"7": ["fig1-1.svg"]},
+ "box_override": {"3:15": {"x0": 835}},
+ "erase": [[7, 100, 140, 300, 200]],
+ "handwriting": [{"page": 3, "box": [400, 1095, 620, 1175], "note": "pen ) after می‌کند; period assumed"}],
+ "crop_levels": [70, 215]
+}
+```
+
+## Options
+- `remove_scanner_badge` (default true): false copies the scanner app's badge image and its text
+  (e.g. "CamScanner") to the same place on each page.
+- `remove_handwriting` (default true): rebuilt text never contains pen marks; inside image crops the
+  `handwriting` boxes are whitened. false pastes each `handwriting` box from the scan (multiply blend)
+  and renders `{u}` underlines. Keep boxes tight, they also contain printed ink.
+
+## Figures and decorations
+- Simplest: `F<n> img` (or `<box> img`) in text.txt → cleaned crop at the same place. `crop_levels`
+  maps [black, white] scan values to [0, 255]; `erase` whitens rectangles inside crops (stains, pen).
+- Vector: an SVG fragment file in the work folder listed under `overlays` → inserted into that page's
+  SVG layer (scan-pixel coordinates; a nested `<svg x y width height viewBox>` is fine). Classes available:
+  `.ch` (Banner bold), `.cap` (caption), `.c1/.c2` (white Banner on dark), font families `Banner`,
+  `Body`, `Head`. See `examples/fasl1/fig1-1.svg` and `chapter.svg`.
+  Don't transcribe the text boxes covered by a crop or an overlay.
+
+## header (optional vector running head)
+`{"style": "banner", "even_title": "...", "odd_title": "...", "page_offset": 10,
+  "pages": {"2": [y_centre, ornament_edge_or_null, number_x, title_x], ...}}` — black bar with an
+ornament, white title and page number (`page + page_offset`, Persian digits). `null` edge = odd-page
+layout. Only for books with this kind of banner; otherwise transcribe running heads/page numbers as
+`x` lines and crop ornaments.
+
+## Layout knobs (rarely needed)
+- `box_override` `"page:box": {"x0":…, "x1":…}` — trim a line box that swallowed a pen mark or speck.
+- `lines.right_margin` — components right of this fraction of the width are ignored (marginal notes);
+  set `null` for books whose text reaches the right edge of the scan. Re-run `prep` after changing `lines`.
+- `layout.*` "auto" values come from the book (indent = median indent, run_gap = 1.34 × line pitch,
+  full_line = 0.574 × column width, wide_box = 0.402 × column width). Pin them to reproduce a past result.
