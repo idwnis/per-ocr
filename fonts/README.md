@@ -13,4 +13,8 @@ Used by default (names can be changed in `book.json → fonts`):
 
 For a book set in another face, add it here and set e.g. `"fonts": {"body": "B Lotus_0.ttf"}`.
 
+`index.json` lists every font here (family, weight, Persian/Latin coverage, duplicate designs). It is
+rebuilt automatically when files change, or with `perocr.py fonts`. `perocr.py font <work>` uses it to
+find which of these fonts a scanned book was set in.
+
 Before committing a font to this public repo, check that its license allows redistribution.

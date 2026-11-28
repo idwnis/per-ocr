@@ -25,6 +25,17 @@ Read the section you need; these were each discovered the expensive way.
   If lines merge or split badly, set `lines.scale` by hand (e.g. 1.3) and re-run `prep`.
 - Rules (`R#`) are drawn level at the deskewed height of their centre.
 
+## Typeface detection (`font`)
+- Renders up to 14 plain j/i lines (and S/H/B lines for headings) in each distinct Persian design of
+  `fonts/index.json` (renamed copies share a glyph hash and are tested once), right-aligned at the box width,
+  and scores blurred-ink correlation with the deskewed scan line. Stage 1: all designs, 6 lines; stage 2: top 6.
+- Weight: outline growth whose ink ratio (render / Otsu-binarised scan) reaches 0.373, the ratio of the
+  hand-tuned reference (B Nazanin + 0.0068 em). Scan blur shifts it; if strokes look thin/heavy in
+  `compare`, set `embolden.body` by hand (0.004–0.012 typical).
+- Reference book: body → B Nazanin at 0.0068 em (same as hand-tuned); headings → B Nazanin Bold.
+  Margin to the runner-up (B Mitra) was 0.03; a margin under 0.01 means "look at it".
+- A font that fails to load in Chrome is isolated and skipped.
+
 ## Text layer
 - Chrome writes Arabic presentation forms into ToUnicode; `finish.py` maps them back with NFKC
   (`ToUnicode fixed N` in the build summary). macOS Preview/PDFKit extracts correct text; PyMuPDF

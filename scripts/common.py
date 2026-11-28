@@ -10,6 +10,7 @@ DEFAULTS = {
     "options": {"remove_scanner_badge": True, "remove_handwriting": True},
     "fonts": {
         "body": "B-NAZANIN.TTF",           # Persian body face (emboldened copies are generated)
+        "head": None,                      # heading face (kinds S/B/H/X); null = body face
         "latin": "Times New Roman",        # Latin runs [[...]] and kind L
         "banner": ["Vazirmatn-Medium.ttf", "Vazirmatn-Bold.ttf"],  # headers, overlays, figures
     },

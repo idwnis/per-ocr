@@ -39,8 +39,8 @@ def grow(src, out, em):
     return True
 
 
-def run(work, src, body_em, head_em):
+def run(work, src, body_em, head_em, head_src=None):
     ok = True
-    for out, em in [('NazB.ttf', body_em), ('NazH.ttf', head_em)]:
-        ok &= grow(src, os.path.join(work, out), em)
+    for out, s, em in [('NazB.ttf', src, body_em), ('NazH.ttf', head_src or src, head_em)]:
+        ok &= grow(s, os.path.join(work, out), em)
     return ok

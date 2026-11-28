@@ -8,6 +8,8 @@ per-ocr takes a scan (a CamScanner PDF, phone photos or any image-only PDF). It 
 
 ### خلاصهٔ فارسی
 
+فونت کتاب هم خودکار تشخیص داده می‌شود: چند سطر رونویسی‌شده با همهٔ فونت‌های پوشهٔ `fonts/` چیده و با اسکن مقایسه می‌شوند.
+
 این اسکیل اسکن یک کتاب یا متن فارسی را به PDF متنی و برداری تبدیل می‌کند. صفحه‌ها، شکست سطرها، جای هر سطر، شماره‌صفحه‌ها، تیترها، پانویس‌ها و تصویرها همان می‌مانند. متن قابل انتخاب و جست‌وجوست. کجی اسکن صاف می‌شود. نشان CamScanner و خط‌های دست‌نویس به‌طور پیش‌فرض حذف می‌شوند و هر دو قابل تنظیم‌اند. غلط‌های چاپی کتاب اصلاح نمی‌شوند.
 
 اسکریپت‌ها کادر هر سطر را پیدا می‌کنند. Claude هر صفحه را فقط یک بار از روی یک تصویر کم‌حجم می‌خواند. بعد اسکریپت‌ها هر سطر را با B Nazanin در همان جا و با همان عرض می‌چینند. در آخر سطرهای «مشکوک» پیدا می‌شوند تا فقط همان‌ها دوباره خوانده شوند.
@@ -58,6 +60,8 @@ The skill runs these for you. All commands are `python3 -E -P scripts/perocr.py 
 | `compare <work> 1,7` | Puts the scan and the output side by side |
 | `proof <work> <page>` | Shows every line of a page, scan above render |
 | `diff <work>` | Shows crops of what changed since the previous build |
+| `font <work>` | Detects the book's body and heading typeface and stroke weight from the fonts in `fonts/` |
+| `fonts` | Re-indexes `fonts/` (also happens automatically) |
 
 Per-book settings, such as the title, figure crops, vector headers or overlays and the options, live in `<work>/book.json`. See [references/book-json.md](references/book-json.md). The transcription format is in [references/transcription.md](references/transcription.md).
 
@@ -82,6 +86,7 @@ These tests used an 11-page CamScanner chapter (the reference job this skill was
 
   On p4 the miss was two skipped repeated words, and the suspect check flagged it. On p9 the misses were multi-level numbering order.
 - **Suspect check:** it flagged 11 of 12 injected word errors, with 2–3 false alarms in 237 lines. It does not catch a single wrong letter.
+- **Typeface detection:** among 518 distinct Persian designs in `fonts/`, it picked B Nazanin for body text at the same weight as the hand-tuned value (0.0068 em), and B Nazanin Bold for headings. That took about 70 s and no model tokens.
 - **Other input:** page images at a different resolution, with a visible page-edge shadow. They are normalised automatically, and the line boxes match the original detection.
 
 ## Limits

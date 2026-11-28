@@ -35,22 +35,28 @@ PO=~/.claude/skills/per-ocr/scripts/perocr.py   # run as: python3 -E -P "$PO" ..
      printed text (e.g. a period under a hand-drawn parenthesis), zoom, write your best guess, and list it
      for the final report. Add each mark to `book.json → handwriting` (page + scan-pixel box + note).
 
-3. **Configure** — edit `<work>/book.json`: `title`, figures, optional vector header/overlays, options.
+3. **Detect the typeface** — after 2–3 pages are transcribed: `python3 -E -P "$PO" font <work>`.
+   Renders those lines in every Persian font in `fonts/` (index refreshes itself), matches them against the
+   scan, picks body and heading faces plus stroke weight, writes them to `book.json` (~1–2 min, no tokens).
+   Prints the winner and runners-up; if two scores are within ~0.01, look at one `compare` page.
+   Skip it when the user names the font.
+
+4. **Configure** — edit `<work>/book.json`: `title`, figures, optional vector header/overlays, options.
    Defaults remove the scanner badge and handwriting (`options.remove_scanner_badge`, `options.remove_handwriting`).
    Non-text elements: `F# img` in text.txt crops them from the scan (cleaned); or draw them as SVG overlays.
    Reference: `references/book-json.md`.
 
-4. **Build** — `python3 -E -P "$PO" build <work>` → `<work>/book_final.pdf` (~5 s for 10 pages). It prints warnings and
+5. **Build** — `python3 -E -P "$PO" build <work>` → `<work>/book_final.pdf` (~5 s for 10 pages). It prints warnings and
    **suspect lines** (word gaps/widths that disagree with the scan: missing, extra or wrong words).
    View only `suspects_N.png` (scan above render per line), fix `text.txt`, build again.
    It does not catch a single wrong letter, swapped digits, or a wrong multi-level number — that is
    why step 2 matters.
 
-5. **Look once** — `python3 -E -P "$PO" compare <work> 1,7 --scale 0.5` for 2–3 representative pages (first page, a page
+6. **Look once** — `python3 -E -P "$PO" compare <work> 1,7 --scale 0.5` for 2–3 representative pages (first page, a page
    with a figure/footnote). After later edits use `python3 -E -P "$PO" diff <work>` (crops of changed regions only)
    instead of re-viewing pages. `python3 -E -P "$PO" proof <work> <page>` gives a full line-by-line sheet if really needed.
 
-6. **Report** to the user: output path, pages, suspects left, every handwriting guess, and anything
+7. **Report** to the user: output path, pages, suspects left, every handwriting guess, and anything
    that is still approximate (figures cropped instead of redrawn, fonts substituted).
 
 ## Token budget (why the workflow looks like this)
