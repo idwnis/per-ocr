@@ -38,6 +38,8 @@ PO=~/.claude/skills/per-ocr/scripts/perocr.py   # run as: python3 -E -P "$PO" ..
      for the final report. Add each mark to `book.json → handwriting` (page + scan-pixel box + note).
 
 3. **Configure** — edit `<work>/book.json`: `title`, figures, optional vector header/overlays, options.
+   If the print looks heavier/lighter than the output, raise/lower `embolden.body` / `.head` / `.latin`
+   (body 0.0068 suits a light scan, 0.016 a dark one); the next build regenerates the fonts.
    Defaults remove the scanner badge and handwriting (`options.remove_scanner_badge`, `options.remove_handwriting`).
    Non-text elements: `F# img` in text.txt crops them from the scan (cleaned); or draw them as SVG overlays.
    Reference: `references/book-json.md`.
