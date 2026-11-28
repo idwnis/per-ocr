@@ -49,8 +49,8 @@ def cmd_prep(a):
     body = find_font(cfg['fonts']['body'])
     if not body:
         die(f"body font {cfg['fonts']['body']} not found (install it in ~/Library/Fonts or set fonts.body in book.json)")
-    if not embolden.run(work, body, cfg['embolden']['body'], cfg['embolden']['head'], find_font(cfg['fonts']['head'])):
-        print('note: body font is CFF, used without emboldening')
+    for n in embolden.ensure(work, cfg, find_font):
+        print('note:', n)
     # detection was tuned on ~14px glyphs: bring other scans to that size (layout follows the pixels)
     if cfg['lines']['scale'] == 'auto':
         lc = cfg['lines']
@@ -100,6 +100,9 @@ def cmd_build(a):
     if not os.path.exists(os.path.join(work, 'text.txt')):
         die(f'{work}/text.txt is missing: transcribe the t??.png sheets first')
     t0 = time.time()
+    import embolden
+    for n in embolden.ensure(work, cfg, find_font):   # book.json weights changed -> regenerate fonts
+        print('note:', n)
     info = build.run(work)
     for w in info['warnings']: print('warning:', w)
     html = os.path.join(work, 'book.html'); pp = os.path.join(work, 'book_print.pdf')

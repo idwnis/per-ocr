@@ -14,7 +14,7 @@ DEFAULTS = {
         "latin": "Times New Roman",        # Latin runs [[...]] and kind L
         "banner": ["Vazirmatn-Medium.ttf", "Vazirmatn-Bold.ttf"],  # headers, overlays, figures
     },
-    "embolden": {"body": 0.0068, "head": 0.0175},   # outline growth in em
+    "embolden": {"body": 0.0068, "head": 0.0175, "latin": 0},   # outline growth in em (latin 0 = font as is)
     "lines": {                     # line detection (scan pixels at scale 1 = ~14px median glyph)
         "scale": "auto", "block": 41, "c": 22, "right_margin": 0.945,
     },

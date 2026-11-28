@@ -12,7 +12,7 @@ are scaled by the sheet zoom; use `lines.json` or `zoom` crops to get exact valu
  "options": {"remove_scanner_badge": true, "remove_handwriting": true},
  "fonts": {"body": ["B-NAZANIN.TTF", "BNazanin.ttf"], "head": null, "latin": "Times New Roman",
            "banner": ["Vazirmatn-Medium.ttf", "Vazirmatn-Bold.ttf"]},
- "embolden": {"body": 0.0068, "head": 0.0175},   // outline growth (em) to match print weight
+ "embolden": {"body": 0.0068, "head": 0.0175, "latin": 0},   // outline growth (em); latin 0 = font as is
  "lines": {"scale": "auto", "block": 41, "c": 22, "right_margin": 0.945},
  "layout": {"indent": "auto", "run_gap": "auto", "full_line": "auto", "wide_box": "auto",
             "word_spacing": [-0.07, 0.22], "rule_width": 1.6, "rule_color": "#333", "text_color": "#111"},
@@ -28,6 +28,10 @@ are scaled by the sheet zoom; use `lines.json` or `zoom` crops to get exact valu
 `fonts.body` is a file name or a list (first one found). `fonts.head` is used for kinds S/B/H/X
 (null = body face, emboldened by `embolden.head`). Names are searched in `per-ocr/fonts/` and the
 system font folders. Change them only for a book set in another face.
+
+Weights depend on the scan as much as on the book: a dark, high-resolution scan needed body 0.016,
+head 0.026, latin 0.03. `build` regenerates the emboldened fonts by itself whenever `fonts` or
+`embolden` change. To choose, compare one line of the scan with renders at 2–4 values.
 
 ## Options
 - `remove_scanner_badge` (default true): false copies the scanner app's badge image and its text

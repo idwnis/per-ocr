@@ -254,6 +254,9 @@ def run(work):
         lat = fam
     else:
         warn.append(f'latin font not found: {lat} (Chrome will substitute)')
+    if cfg['embolden'].get('latin', 0) and os.path.exists(os.path.join(work, 'LatB.ttf')):
+        fonts += "@font-face{font-family:'LatinB';src:url('LatB.ttf')}\n"
+        lat = 'LatinB'
     css = fonts + f'''
 @page{{size:{m0["page_w"]*K:.2f}px {m0["page_h"]*K:.2f}px;margin:0}}
 html,body{{margin:0;padding:0;background:#fff}}

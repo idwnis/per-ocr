@@ -1,6 +1,7 @@
 """Thicken glyph outlines so the weight matches the printed book (no PDF stroking, so text is stored once).
-Writes NazB.ttf (body, kinds j/i/r/ir/f/x) and NazH.ttf (headings, kinds S/B/H/X) into the work folder."""
-import os, math, shutil
+Writes NazB.ttf (body, kinds j/i/r/ir/f/x), NazH.ttf (headings, kinds S/B/H/X) and, when
+embolden.latin > 0, LatB.ttf (Latin runs and kind L) into the work folder."""
+import os, math, shutil, json
 from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
 
@@ -44,3 +45,22 @@ def run(work, src, body_em, head_em, head_src=None):
     for out, s, em in [('NazB.ttf', src, body_em), ('NazH.ttf', head_src or src, head_em)]:
         ok &= grow(s, os.path.join(work, out), em)
     return ok
+
+
+def ensure(work, cfg, find_font):
+    """(Re)generate the emboldened fonts when book.json fonts/embolden changed. Returns notes."""
+    em = cfg['embolden']; fo = cfg['fonts']
+    body, head = find_font(fo['body']), find_font(fo.get('head'))
+    lat = find_font(fo['latin']) if em.get('latin', 0) else None
+    stamp = dict(body=body, head=head, latin=lat, em=em)
+    sp = os.path.join(work, 'fonts_stamp.json')
+    have = all(os.path.exists(os.path.join(work, f)) for f in ('NazB.ttf', 'NazH.ttf')) and (not lat or os.path.exists(os.path.join(work, 'LatB.ttf')))
+    if have and os.path.exists(sp) and json.load(open(sp)) == stamp:
+        return []
+    notes = []
+    if not run(work, body, em['body'], em['head'], head):
+        notes.append('body font is CFF, used without emboldening')
+    if lat and not grow(lat, os.path.join(work, 'LatB.ttf'), em['latin']):
+        notes.append('latin font is CFF, used without emboldening')
+    json.dump(stamp, open(sp, 'w'))
+    return notes
