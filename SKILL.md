@@ -64,10 +64,11 @@ PO=~/.claude/skills/per-ocr/scripts/perocr.py   # run as: python3 -E -P "$PO" ..
    `letters:` warnings name Arabic code points (ي ك ٣ …) or Latin digits in Persian lines: retype them.
    `no text for N boxes` lists boxes you left out: transcribe them or mark them `skip`. `box K is a speck but
    has text` means the box numbers shifted on that page: renumber from that line on.
-   **OCR cross-check** (when `rapidocr` is installed): each line is also read by RapidOCR, and a 1–2 letter
-   disagreement adds the line to the suspects as `ocr «your word»≠ocr«what it read»` (caught 83–93% of
-   one-letter errors in tests, ~5% of lines flagged when the text was right). The OCR is the weaker reader
-   (it drops half-spaces and dots of چ ژ پ گ — those are already ignored): never copy its text, only look.
+   **OCR cross-check** (when `tesseract` and its Persian model `fas` are installed): each line is also read by
+   Tesseract, and a 1–2 letter disagreement on a word it read confidently adds the line to the suspects as
+   `ocr «your word»≠ocr«what it read»` (caught 83–84% of one-letter errors in tests, ~13% of lines flagged when
+   the text was right). The OCR is the weaker reader (about 1 in 2 of its lines has an error of its own):
+   never copy its text, only look.
    Check all `ocr` suspects with the single `zoom` command that `build` prints; for the others view
    `suspects_N.png` (scan above render per line). Fix `text.txt`, build again (OCR results are cached).
    Still not caught: a wrong multi-level number order — that is why step 2 matters.

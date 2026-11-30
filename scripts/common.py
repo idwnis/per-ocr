@@ -30,7 +30,7 @@ DEFAULTS = {
         "rule_width": 1.6, "rule_color": "#333",
         "text_color": "#111",
     },
-    "check": {"ocr": "auto"},      # RapidOCR letter cross-check: "auto" = when installed, true = warn if missing, false = off
+    "check": {"ocr": "auto"},      # Tesseract letter cross-check: "auto" = when installed, true = warn if missing, false = off
     "header": None,                # null, or {"style": "banner", ...} (see references/book-json.md)
     "overlays": {},                # {"page": ["file.svg", ...]} SVG fragments in scan pixels
     "box_override": {},            # {"page:box": {"x0": 835}}

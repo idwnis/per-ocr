@@ -43,6 +43,8 @@ Read the section you need; these were each discovered the expensive way.
 ## Tests
 - `python3 -E -P tests/test_layout.py` — line detection, running head, contents rows, footnote-rule warning,
   fallback signs, on synthetic pages. Run it after changing `scripts/`.
+- `python3 -E -P tests/test_ocrcheck.py` — OCR cross-check comparison rules (and one Tesseract call when it
+  is installed).
 
 ## Typeface
 - Default body face is B Nazanin. Automatic typeface detection was tried (render transcribed lines in all
@@ -58,13 +60,16 @@ Read the section you need; these were each discovered the expensive way.
 - `suspects` = lines whose column-ink correlation with the scan is ≥0.25 below the page median, or whose
   scaleX deviates strongly from the style median. Measured: 11 of 12 injected word errors found, 2–3
   false alarms in 237 lines. A bold line in the scan rendered regular is also flagged (use `{b}`/`S`).
-- `ocr` suspects (scripts/ocrcheck.py): RapidOCR PP-OCRv5 Arabic reads each Persian line box; transcription
-  and OCR are compared as letter streams with spaces, ZWNJ, diacritics and letter variants folded. Only
-  1–2 letter substitutions count. Measured on 4 pages / 96 lines: 93% of random wrong letters and 81% of
-  dot confusions caught, 3 correct lines flagged. Tried and dropped: single extra/missing letters (the OCR
-  drops or adds one on ~22% of correct lines); using the OCR as a first draft (8–25% character errors,
-  no ZWNJ at all, whole lines skipped — Claude would rewrite nearly every line).
-  First run downloads RapidOCR's models (~40 MB) into the rapidocr package; then fully offline.
+- `ocr` suspects (scripts/ocrcheck.py): Tesseract (`fas`, one line per image, crop enlarged 2x) reads each
+  Persian line box; transcription and OCR are compared as letter streams with spaces, ZWNJ, diacritics,
+  punctuation and letter variants folded. Only 1–2 letter substitutions count, and only on words Tesseract
+  read with confidence ≥ 70 (`MIN_CONF`). Measured on 17 pages / 319 lines of a 150 dpi book: 83% of random
+  wrong letters and 84% of dot confusions caught, 13% of correct lines flagged (confidence ≥ 80: ~74%
+  caught, 6% flagged). RapidOCR, used before, caught 29% on that book (no usable reading for 57% of lines).
+  Tried and dropped: single extra/missing letters; using the OCR as a first draft (Tesseract got 46% of
+  lines wrong, whole lines skipped, poor ZWNJ — Claude would rewrite about half of every page).
+  Model: `fas.traineddata` from github.com/tesseract-ocr/tessdata_best in `per-ocr/tessdata/` (or the
+  TESSDATA_PREFIX / system tessdata folder). Cache `<work>/ocr.json` from RapidOCR is re-read automatically.
 - `letters:` warnings: Arabic yeh/kaf/teh marbuta/tatweel, Arabic-Indic digits or Latin digits in a Persian
   line. They look identical on a sheet but break search; `build` never changes them by itself.
 - `diff` compares `previous.pdf` (saved automatically by each build) with the new output.

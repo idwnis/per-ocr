@@ -7,3 +7,7 @@ chrome-prof*/
 # fonts are not distributed with the repo (licenses); only the folder README is tracked
 fonts/*
 !fonts/README.md
+
+# Tesseract models are downloaded separately; only the folder README is tracked
+tessdata/*
+!tessdata/README.md

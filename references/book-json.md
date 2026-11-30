@@ -43,7 +43,7 @@ either weight. `build` regenerates the emboldened fonts by itself whenever `font
 - `remove_handwriting` (default true): rebuilt text never contains pen marks; inside image crops the
   `handwriting` boxes are whitened. false pastes each `handwriting` box from the scan (multiply blend)
   and renders `{u}` underlines. Keep boxes tight, they also contain printed ink.
-- `check.ocr` (default `"auto"`): RapidOCR letter cross-check in `build` when `rapidocr` is installed;
+- `check.ocr` (default `"auto"`): Tesseract letter cross-check in `build` when `tesseract` and its `fas` model are installed;
   `true` also prints a note when it is missing, `false` turns it off. Results are cached in `<work>/ocr.json`
   per line box (delete it after changing the scans).
 

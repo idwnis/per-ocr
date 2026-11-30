@@ -42,7 +42,7 @@ Both clean-up options can be switched off. The book's text is never "corrected":
 - **Layout-preserving OCR for Persian and Arabic script.** Line boxes are measured on the scan, and every line is rebuilt at the same place and width.
 - **Vector output.** The text is real text, not an image. It can be selected, copied, searched and indexed, and it stays sharp at any zoom.
 - **Accurate transcription.** Claude reads each page once from a low-resolution sheet. Character error rate in tests was 0–1%.
-- **Automatic error detection.** Suspect lines (word gaps or widths that don't match the scan) are flagged. An optional offline OCR cross-check with RapidOCR flags wrong letters, dots and digits.
+- **Automatic error detection.** Suspect lines (word gaps or widths that don't match the scan) are flagged. An optional offline OCR cross-check with Tesseract flags wrong letters, dots and digits.
 - **Measured typography.** Font size, justification, baseline, line pitch and stroke weight are all measured from the scan.
 - **Token-efficient.** About 600 image tokens per page to transcribe. Only doubtful lines are shown again, all in one zoom image.
 - **Mixed Persian and Latin text.** Latin runs are set in Times New Roman. Persian digits and Persian letters (not Arabic ي / ك) are checked.
@@ -52,7 +52,9 @@ Both clean-up options can be switched off. The book's text is never "corrected":
 ```bash
 git clone https://github.com/idwnis/per-ocr ~/.claude/skills/per-ocr
 pip install pymupdf opencv-python numpy pillow fonttools
-pip install "rapidocr[rtl]" onnxruntime   # optional: offline OCR cross-check for wrong letters
+brew install tesseract                     # optional: offline OCR cross-check (Linux: apt install tesseract-ocr)
+curl -L -o ~/.claude/skills/per-ocr/tessdata/fas.traineddata \
+  https://github.com/tesseract-ocr/tessdata_best/raw/main/fas.traineddata   # its Persian model
 ```
 
 Then ask Claude Code, in Persian or English:
@@ -71,7 +73,7 @@ The skill runs every step and reports the output path, the number of pages, any 
 | Python 3 | Tested with Python 3.11. Packages: `pymupdf`, `opencv-python`, `numpy`, `pillow`, `fonttools` |
 | Google Chrome, Chromium or Edge | Used to print the laid-out pages to PDF. Found automatically |
 | Fonts | **B Nazanin** (body), **Times New Roman** (Latin), **Vazirmatn** (headers and figures) |
-| `rapidocr`, `onnxruntime` | Optional. Offline OCR cross-check; uses no tokens |
+| `tesseract` + Persian model `fas.traineddata` | Optional. Offline OCR cross-check; uses no tokens. Put the model in [`tessdata/`](tessdata/) |
 
 Fonts are **not included** (licenses). Install them in `~/Library/Fonts` (macOS) or `~/.fonts` (Linux), or drop them into the repo's [`fonts/`](fonts/) folder, which git ignores and which is used without installing. [`fonts/README.md`](fonts/README.md) says where to get each one. `prep` tells you what is missing.
 
@@ -150,8 +152,10 @@ On p4 the miss was two skipped repeated words, and the suspect check flagged it.
 | Check | Result |
 |---|---|
 | Suspect-line check | Flagged 11 of 12 injected word errors, with 2–3 false alarms in 237 lines |
-| OCR cross-check, random wrong letters | 93% caught (4 pages, 96 lines, one error per line) |
-| OCR cross-check, dot confusions (ب/ت/ن, ر/ز, س/ش, ک/گ) | 81% caught, 3 correct lines flagged |
+| OCR cross-check, random wrong letters | 83% caught (17 pages, 319 lines, one error per line) |
+| OCR cross-check, dot confusions (ب/ت/ن, ر/ز, س/ش, ک/گ) | 84% caught, 13% of correct lines flagged |
+
+The cross-check uses Tesseract. RapidOCR, used before, caught 29% on the same 150 dpi book, because it could not read 57% of the lines.
 
 The suspect check alone does not catch a single wrong letter, and the OCR cross-check does not catch one extra or missing letter.
 
@@ -207,7 +211,7 @@ No. The text is copied exactly as printed, so the output stays faithful to the s
 <details>
 <summary><b>Does it work offline?</b></summary>
 
-Every script runs locally, including the optional RapidOCR cross-check. The transcription step is done by Claude through Claude Code.
+Every script runs locally, including the optional Tesseract cross-check. The transcription step is done by Claude through Claude Code.
 
 </details>
 
@@ -251,7 +255,7 @@ Issues and pull requests are welcome, especially test results on other books and
 - **OCR فارسی با حفظ صفحه‌آرایی:** کادر هر سطر روی اسکن اندازه‌گیری و سطر در همان جا بازسازی می‌شود.
 - **خروجی برداری:** متن واقعی است، نه تصویر؛ قابل انتخاب، کپی و جست‌وجوست و در هر بزرگنمایی واضح می‌ماند.
 - **دقت بالا:** Claude هر صفحه را فقط یک بار از روی یک تصویر کم‌حجم می‌خواند. نرخ خطای حروف در آزمون‌ها ۰ تا ۱ درصد بود.
-- **یافتن خودکار خطا:** سطرهای «مشکوک» پیدا می‌شوند. بررسی اختیاری با RapidOCR (آفلاین) حرف، نقطه یا رقم اشتباه را نشان می‌دهد.
+- **یافتن خودکار خطا:** سطرهای «مشکوک» پیدا می‌شوند. بررسی اختیاری با Tesseract (آفلاین) حرف، نقطه یا رقم اشتباه را نشان می‌دهد.
 - **کم‌مصرف:** حدود ۶۰۰ توکن تصویری برای هر صفحه؛ فقط سطرهای مشکوک دوباره خوانده می‌شوند.
 - **متن ترکیبی فارسی و لاتین:** عبارت‌های لاتین با Times New Roman چیده می‌شوند. حروف عربی (ي، ك) و رقم‌های لاتین در سطرهای فارسی گزارش می‌شوند.
 
@@ -262,7 +266,9 @@ Issues and pull requests are welcome, especially test results on other books and
 ```bash
 git clone https://github.com/idwnis/per-ocr ~/.claude/skills/per-ocr
 pip install pymupdf opencv-python numpy pillow fonttools
-pip install "rapidocr[rtl]" onnxruntime   # اختیاری: بررسی آفلاین حروف
+brew install tesseract                     # اختیاری: بررسی آفلاین حروف
+curl -L -o ~/.claude/skills/per-ocr/tessdata/fas.traineddata \
+  https://github.com/tesseract-ocr/tessdata_best/raw/main/fas.traineddata
 ```
 
 <div dir="rtl">

@@ -7,7 +7,7 @@ Signals per rendered line:
          compared with the page median. Strongest signal: a missing, extra or wrong word moves
          the word gaps. Tested on 12 injected errors: 11 flagged, 2 false alarms in 237 lines;
          a single wrong letter or dot is usually NOT caught by this.
-  ocr  - (optional, ocrcheck.py) RapidOCR reads each scan line; a 1-2 letter disagreement with the
+  ocr  - (optional, ocrcheck.py) Tesseract reads each scan line; a 1-2 letter disagreement with the
          transcription flags the word. Catches what corr cannot: wrong letters, dots, digits.
 Writes check.json and suspects_N.png (scan crop above render crop, labelled page:box).
 """
@@ -101,7 +101,8 @@ def run(work, dom_file, pdf, max_show=24, ocr='auto'):
     ocr_msg = None
     if ocr:
         import ocrcheck
-        if ocrcheck.available():
+        missing = ocrcheck.available()
+        if not missing:
             from common import read_text
             flags, ocr_msg = ocrcheck.run(work, read_text(os.path.join(work, 'text.txt')), LJ, scans)
             for e in lines:
@@ -109,9 +110,9 @@ def run(work, dom_file, pdf, max_show=24, ocr='auto'):
                 if hit:
                     e['why'].append('ocr'); e['ocr'] = hit; e['score'] = round(e['score'] + 1.5, 2)
         elif ocr is True:
-            ocr_msg = 'ocr cross-check OFF: pip install "rapidocr[rtl]" onnxruntime'
+            ocr_msg = f'ocr cross-check OFF: {missing}'
         else:
-            ocr_msg = 'ocr cross-check skipped (optional: pip install "rapidocr[rtl]" onnxruntime)'
+            ocr_msg = f'ocr cross-check skipped (optional): {missing}'
     sus = sorted([e for e in lines if e['why']], key=lambda e: -e['score'])
     st = np.array([e['stroke'] for e in lines if 'stroke' in e] or [[0, 0]])
     weight = dict(scan=round(float(np.median(st[:, 0])), 3), render=round(float(np.median(st[:, 1])), 3))
