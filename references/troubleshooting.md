@@ -29,6 +29,20 @@ Read the section you need; these were each discovered the expensive way.
 - Different glyph size on another book: `prep` prints `glyph scale`; all detection thresholds scale with it.
   If lines merge or split badly, set `lines.scale` by hand (e.g. 1.3) and re-run `prep`.
 - Rules (`R#`) are drawn level at the deskewed height of their centre.
+- A line box ends short of the print on the right: ink beyond `lines.right_margin` is taken back only while
+  it continues the line. Very faint ink at a blurred page edge, or a page-edge shadow over the text, still
+  cuts it → `box_override` `x1`.
+- Line boxes come from `lines.json`, written by `prep`. A work folder prepared before a change to line
+  detection keeps its old boxes. Don't re-run `prep` on a transcribed folder without checking that the box
+  numbers still match.
+- Running head wrong or missing on single pages (curled or blurred bar) → `header.pin`; page numbers off from
+  some page on → `header.page_offset` map (see book-json.md).
+- Contents rows (`t`/`T`): the leader is the widest hole in the row's text above the dots. `no dot leader
+  found` → too few dots or a very short leader; transcribe that row as `x`.
+
+## Tests
+- `python3 -E -P tests/test_layout.py` — line detection, running head, contents rows, footnote-rule warning,
+  fallback signs, on synthetic pages. Run it after changing `scripts/`.
 
 ## Typeface
 - Default body face is B Nazanin. Automatic typeface detection was tried (render transcribed lines in all

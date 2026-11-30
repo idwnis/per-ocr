@@ -48,8 +48,10 @@ PO=~/.claude/skills/per-ocr/scripts/perocr.py   # run as: python3 -E -P "$PO" ..
    against the render, recalibrates (up to 2 extra renders, can go negative = thinner) and keeps it in
    `<work>/weight.json`. Delete that file to re-measure; set a number in `book.json` to pin it.
    Defaults remove the scanner badge and handwriting (`options.remove_scanner_badge`, `options.remove_handwriting`).
-   Running heads with the black-bar banner: set `header` (titles + `page_offset`); everything else is
-   measured on the scan and drawn as vectors. Other running heads: `x` lines (+ `R# rule`).
+   Running heads with the black-bar banner: set `header` (titles + `page_offset`; both can change from a given
+   page on, for new chapters and for scans that skip or repeat pages); everything else is measured on the scan
+   and drawn as vectors (`header.pin` fixes single pages). Other running heads: `x` lines (+ `R# rule`).
+   Contents pages: line kind `t` / `T`, not `x`.
    Non-text elements: `F# img` in text.txt crops them from the scan (cleaned); or draw them as SVG overlays.
    Reference: `references/book-json.md`.
 
@@ -57,7 +59,8 @@ PO=~/.claude/skills/per-ocr/scripts/perocr.py   # run as: python3 -E -P "$PO" ..
    **suspect lines** (word gaps/widths that disagree with the scan: missing, extra or wrong words).
    It also fixes line kinds by itself: `auto-indent` lists j↔i / r↔ir corrections taken from where each
    line starts in the scan; `not in body font` warnings name characters B Nazanin lacks (ه+ٔ is turned into
-   ۀ and bullets are drawn in the Latin face automatically; anything else needs another spelling).
+   ۀ; bullets, □ and long dashes are drawn in the Latin face automatically; anything else needs another
+   spelling). A `rule sits just above the footnote` warning means a separator line is missing from text.txt.
    `letters:` warnings name Arabic code points (ي ك ٣ …) or Latin digits in Persian lines: retype them.
    `no text for N boxes` lists boxes you left out: transcribe them or mark them `skip`. `box K is a speck but
    has text` means the box numbers shifted on that page: renumber from that line on.

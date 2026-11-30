@@ -9,8 +9,10 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import load_book, find_font, read_text, fa_digits
 
-TEXT_KINDS = {'j': 'b', 'i': 'b', 'r': 'b', 'ir': 'b', 'S': 's', 'B': 's', 'H': 'h', 'f': 'f', 'L': 'l', 'x': 'x', 'X': 'xh'}
+TEXT_KINDS = {'j': 'b', 'i': 'b', 'r': 'b', 'ir': 'b', 'S': 's', 'B': 's', 'H': 'h', 'f': 'f', 'L': 'l', 'x': 'x', 'X': 'xh',
+              't': 'x', 'T': 'xh'}
 BODY = ('j', 'i', 'r', 'ir')
+TOC = ('t', 'T')                       # contents rows: "<title> ~~ <page number>"
 
 
 def baseline(img, box, wide):
@@ -22,6 +24,43 @@ def baseline(img, box, wide):
     ink = (c < 120).sum(axis=1).astype(float)
     ink = np.convolve(ink, [1, 2, 1], 'same')
     return y0 + int(np.argmax(ink))
+
+
+def leader(img, box):
+    """Contents row "number ..... title": (x where the number ends, x where the title starts, baseline), or
+    None. The leader dots are the small marks along one (possibly slanted) line; everything taller than a
+    dot, plus small marks above that line next to it (the digit ۰, letter dots), is text, and the widest hole
+    in the text is the leader."""
+    x0, y0, x1, y1 = box
+    ink = (img[y0:y1, x0:x1] < 150).astype(np.uint8)
+    n, _, st, cen = cv2.connectedComponentsWithStats(ink)
+    parts = [(st[k], cen[k]) for k in range(1, n) if st[k][4] >= 3]
+    low = max(5, 0.25 * (y1 - y0))
+    dots = np.array([(x, c[1]) for s, c in parts if s[3] <= low           # dots may run together into
+                     for x in range(s[0], s[0] + s[2], 6)])               # strokes: sample along each mark
+    if len(dots) < 5:
+        return None
+    keep = np.abs(dots[:, 1] - np.median(dots[:, 1])) <= max(6, 0.3 * (y1 - y0))
+    for _ in range(3):
+        if keep.sum() < 5:
+            return None
+        fit = np.polyfit(dots[keep, 0], dots[keep, 1], 1)
+        keep = np.abs(np.polyval(fit, dots[:, 0]) - dots[:, 1]) <= 3
+    tall = [(s[0], s[0] + s[2]) for s, c in parts if s[3] > low]
+    near = [(s[0], s[0] + s[2]) for s, c in parts if s[3] <= low and c[1] < np.polyval(fit, c[0]) - 5
+            and any(s[0] <= b + 24 and s[0] + s[2] >= a - 24 for a, b in tall)]      # a lone speck is not text
+    text = sorted(tall + near)
+    if not text:
+        return None
+    end, best = text[0][1], None
+    for a, b in text[1:]:
+        if best is None or a - end > best[0]:
+            best = (a - end, end, a)
+        end = max(end, b)
+    if best is None or best[0] < 30:
+        return None
+    _, nr, tl = best
+    return x0 + int(nr), x0 + int(tl), y0 + int(round(float(np.polyval(fit, (nr + tl) / 2)))) + 1
 
 
 def line_slope(img, box):
@@ -38,18 +77,25 @@ def line_slope(img, box):
 
 
 BULLETS = '•●◦▪■'
+LATIN_SIGNS = '□▫–—'           # taken from the Latin face when the body font lacks them (shape unchanged)
+
+
+def latin_fallback(markup, cmap):
+    miss = ''.join(c for c in LATIN_SIGNS if ord(c) not in cmap)
+    return re.sub(f'[{miss}]', r'<span class="blt">\g<0></span>', markup) if miss else markup
 
 
 def glyph_fix(t, cmap, where, warn):
     """Use characters the body font has: ه+ٔ (U+0654) -> ۀ etc. when U+0654 is missing (NFC, lossless);
-    bullets are drawn in the Latin face (rich()). Anything else missing is reported once per page/line."""
+    bullets and LATIN_SIGNS are drawn in the Latin face (rich(), latin_fallback()). Anything else missing is reported once per page/line."""
     if 0x654 not in cmap:
         t = unicodedata.normalize('NFC', t)          # ا/و + ٔ -> أ ؤ
         for a, b in (('هٔ', 'ۀ'), ('یٔ', 'ئ'), ('ئ', 'ئ')):   # not composed by NFC
             if ord(b) in cmap:
                 t = t.replace(a, b)
     plain = re.sub(r'\[\[.*?\]\]|\{/?\w+\}|\^|<[^>]*>', '', t)
-    miss = sorted({ch for ch in plain if ord(ch) not in cmap and ch not in BULLETS and ch not in ' ‌‍'})
+    miss = sorted({ch for ch in plain if ord(ch) not in cmap and ch not in BULLETS + LATIN_SIGNS
+                   and ch not in ' ‌‍'})
     if miss:
         warn.append(f'{where}: not in body font: ' + ' '.join(f'{c} U+{ord(c):04X}' for c in miss))
     return t
@@ -104,6 +150,12 @@ def coverage(pages, LJ, N):
             if any(x0 >= f[0] - 5 and x1 <= f[2] + 5 and y0 >= f[1] - 5 and y1 <= f[3] + 5 for f in cropped):
                 continue
             missing.append(f'{p}:{i}')
+        feet = [boxes[k][1] for k, kind, _ in rows if kind in ('f', 'L') and isinstance(k, int) and k < len(boxes)]
+        drawn = {int(str(k)[1:]) for k, kind, _ in rows if kind == 'rule'}
+        for i, r in enumerate(pg['rules']):
+            if feet and i not in drawn and -5 <= min(feet) - r[1] <= 100 * LJ.get('scale', 1):
+                warn.append(f'p{p}: a rule sits just above the footnote but is not drawn: add `R{i} rule` '
+                            f'(leave it if it is a pen mark)')
     if missing:
         warn.append(f'no text for {len(missing)} boxes (transcribe them, or write "<box> skip" if they are not '
                     f'printed text): ' + ' '.join(missing[:30]) + (' ...' if len(missing) > 30 else ''))
@@ -212,12 +264,24 @@ ORN = ('<path d="M385 95 L650 100 L650 395 L330 378 C340 358 362 345 390 334 C44
        '<circle cx="322" cy="299" r="19"/><circle cx="136" cy="292" r="19"/>')
 
 
+def from_page(value, p, default):
+    """A header value is one value, or {"<first page>": value, ...}: the entry with the largest page <= p."""
+    if not isinstance(value, dict):
+        return value
+    first = [int(k) for k in value if int(k) <= p]
+    return value[str(max(first))] if first else default
+
+
 def banner(p, W, h, img):
-    if 'pages' in h:                   # explicit coordinates (pinned)
+    pin = h.get('pin', {})
+    skipped = p in h.get('skip', []) and 'pages' not in h
+    if str(p) in pin and not skipped:  # one page's coordinates given by hand
+        spec = pin[str(p)]
+    elif 'pages' in h:                 # every page given by hand
         spec = h['pages'].get(str(p))
     else:                              # measured on the scan
         import header
-        spec = None if p in h.get('skip', []) else header.measure(img)
+        spec = None if skipped else header.measure(img)
     if not spec:
         return ''
     yc, edge, nx, tx = spec[:4]
@@ -228,13 +292,13 @@ def banner(p, W, h, img):
         ox = edge + 13
         orn = f'<g transform="translate({ox},{yc}) scale({-s},{s}) translate(0,-248)">{ORN}</g>'
         a, b = 0, ox - 80
-        title = f'<text class="ht" x="{tx}" y="{yc+7}" direction="rtl" text-anchor="end">{titles.get(str(p), h.get("even_title", ""))}</text>'
+        title = f'<text class="ht" x="{tx}" y="{yc+7}" direction="rtl" text-anchor="end">{titles.get(str(p), from_page(h.get("even_title", ""), p, ""))}</text>'
     else:
         ox = spec[4] if len(spec) > 4 and spec[4] else 115
         orn = f'<g transform="translate({ox},{yc}) scale({s}) translate(0,-248)">{ORN}</g>'
         a, b = ox + 80, W
-        title = f'<text class="ht" x="{tx}" y="{yc+7}" direction="rtl" text-anchor="start">{titles.get(str(p), h.get("odd_title", ""))}</text>'
-    num = fa_digits(p + h.get('page_offset', 0))
+        title = f'<text class="ht" x="{tx}" y="{yc+7}" direction="rtl" text-anchor="start">{titles.get(str(p), from_page(h.get("odd_title", ""), p, ""))}</text>'
+    num = fa_digits(p + from_page(h.get('page_offset', 0), p, 0))
     return (f'<rect x="{a}" y="{yc-19.2}" width="{b-a}" height="37.4" fill="#111"/>'
             f'<rect x="{a}" y="{yc+23.4}" width="{b-a+1}" height="2" fill="#111"/>{orn}'
             f'{title}<text class="hn" x="{nx}" y="{yc+9}" text-anchor="middle">{num}</text>')
@@ -309,7 +373,7 @@ def run(work):
         m = META[p - 1]; img = imgs[p]; H, W = img.shape
         pg = LJ['pages'][str(p)]
         boxes, figs, rules = pg['lines'], pg['figs'], pg['rules']
-        rows, extra = [], []
+        rows, extra, leaders = [], [], []
         for k, kind, text in pages.get(p, []):
             if kind == 'skip':
                 continue
@@ -325,6 +389,19 @@ def run(work):
             a, b, c, d = boxes[k]
             ov = cfg['box_override'].get(f'{p}:{k}', {})
             a, c = ov.get('x0', a), ov.get('x1', c)
+            if kind in TOC:
+                title, sep, number = text.partition('~~')
+                found = leader(img, [a, b, c, d]) if sep else None
+                if found:
+                    nr, tl, base = found
+                    leaders.append((len(rows), nr, tl))
+                    for i, (part, sa, sc) in enumerate(((title, tl, c), (number, a, nr))):
+                        part = glyph_fix(part.strip(), cmap, f'p{p} box {k}', warn)
+                        rows.append([k, kind, part, sa, sc, base, i])
+                    continue
+                warn.append(f'p{p} box {k}: ' + ('no dot leader found in the scan' if sep else
+                            'a contents line is "<title> ~~ <page number>"') + '; placed as one line')
+                text = ' '.join(t.strip() for t in (title, number) if t.strip())
             base = baseline(img, boxes[k], WIDE)
             if kind != 'L':
                 text = glyph_fix(text, cmap, f'p{p} box {k}', warn)
@@ -386,6 +463,8 @@ def run(work):
             elif kind in ('r', 'ir', 'S', 'B', 'H'):
                 left = right - (c - a)
             inner = rich(text, keep_hand)
+            if kind != 'L':
+                inner = latin_fallback(inner, cmap)
             if kind == 'B':
                 inner = '<span class="bul"></span>' + inner
             d = 'ltr' if kind == 'L' else 'rtl'
@@ -406,6 +485,11 @@ def run(work):
                 svg.append(f'<path d="M{x0} {yr_:.1f}L{x1} {yr_:.1f}" stroke="{lay["rule_color"]}" stroke-width="{sw}"/>')
             else:
                 svg.append(e)
+        s = LJ.get('scale', 1)
+        for n, nr, tl in leaders:
+            y = rows[n][5] - 2 * s
+            svg.append(f'<path d="M{nr + 7 * s:.0f} {y:.0f}H{tl - 8 * s:.0f}" fill="none" stroke="{lay["text_color"]}" '
+                       f'stroke-width="{2.2 * s:.1f}" stroke-dasharray="{2.2 * s:.1f} {4 * s:.1f}"/>')
         if keep_hand:
             svg += [hand_img(img, hw['box']) for hw in cfg['handwriting'] if hw['page'] == p]
         svg.append('</svg>')

@@ -27,11 +27,14 @@ Note each page's printed page number once, to set `header.page_offset`. Lines st
 | `L` | Latin (LTR) footnote / line | at its box, Times New Roman |
 | `x` | free line placed exactly in its box: running head, page number, centred title, caption | at its box |
 | `X` | same, bold | at its box |
+| `t` | contents row: `<box> t <title> ~~ <page number>` (also lists of figures) | title and number where the scan has them; dot leader redrawn |
+| `T` | same, bold (chapter rows) | same |
 | `img` | crop this box from the scan (formula, logo, signature, ornament) | at its box |
 | `skip` | not printed text on purpose (header bar, pen mark, stain, text an overlay draws); no text after it | not rendered |
 
 Non-line elements: `F<n> img` crops figure region F<n> (green on the sheet); `R<n> rule` draws rule
-R<n> (orange) as a level vector line — use it for footnote separators, not for pen underlines.
+R<n> (orange) as a level vector line — use it for footnote separators, not for pen underlines or the running
+head's own lines. `build` warns when a rule sits just above a footnote and has no `R<n> rule`.
 
 ## Inline markup
 - `[[Latin text]]` Latin run inside a Persian line (Times New Roman, isolated LTR): `است [[(Selznik, 1966, p. 352)]].`
@@ -42,6 +45,7 @@ R<n> (orange) as a level vector line — use it for footnote separators, not for
   `24 L 1. Torrington   2. devolution`. Write the pieces in reading order (RTL: rightmost first).
 - Bullets: write `•` for any round bullet (●, small grey dot); it is drawn in the Latin face because
   B Nazanin has no bullet glyph.
+- Signs B Nazanin lacks: type what is printed (`□`, `▫`, long dashes `–` `—`); they are taken from the Latin face.
 - `{b}...{/b}` bold words inside a body line (whole bold lines: use `S`).
 - `{u}...{/u}` underline; only rendered when `remove_handwriting` is false (pen underlines).
 

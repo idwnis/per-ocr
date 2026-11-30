@@ -20,12 +20,42 @@ def odd(v):
     v = int(round(v)); return v if v % 2 else v + 1
 
 
+def past_margin(box, beyond, s):
+    """right_margin drops everything beyond it, which also cuts the end off a line that runs past it: take
+    those pieces back while each one starts where the line ends so far (a margin note stands apart)."""
+    x0, y0, x1, y1 = box
+    for x, y, w, h in sorted(beyond):
+        if x <= x1 + 22 * s and x + w > x1 and y0 <= y + h / 2 <= y1:
+            x1 = x + w
+    return [x0, y0, x1, y1]
+
+
+def trim_edge_noise(row, W, s):
+    """Drop pieces that lie wholly in the outer 6% of the page, far from the rest of their row: shadow and
+    paper-edge specks that would stretch a short line across the page. `row`: dilated [x, y, w, h]."""
+    row = sorted(row)
+    zone, gap, pad = 0.06 * W, 70 * s, 15 * s
+    for i in range(1, len(row)):                       # left edge
+        end = max(t[0] + t[2] for t in row[:i])
+        if end - pad > zone:
+            break
+        if row[i][0] - end > gap:
+            row = row[i:]; break
+    for i in range(len(row) - 1, 0, -1):               # right edge
+        if row[i][0] + pad < W - zone:
+            break
+        if row[i][0] - max(t[0] + t[2] for t in row[:i]) > gap:
+            row = row[:i]
+    return row
+
+
 def detect(g, s, block, c, right_margin):
     H, W = g.shape
     b = cv2.adaptiveThreshold(g, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, odd(block * s), c)
     n, l, st, _ = cv2.connectedComponentsWithStats(b)
     keep = np.zeros_like(b); big = np.zeros_like(b)
     rules = []
+    beyond = []
     for k in range(1, n):
         x, y, w, h, a = st[k]
         if w > 200 * s and h <= 24 * s and w > 12 * h and a / w <= 6 * s:   # thin horizontal rule (may be slanted)
@@ -45,7 +75,7 @@ def detect(g, s, block, c, right_margin):
         if h > 60 * s or w > 420 * s:
             big[l == k] = 255; continue
         if right_margin and x > W * right_margin:
-            continue
+            beyond.append((int(x), int(y), int(w), int(h))); continue
         keep[l == k] = 255
     # page edges / shadows of photographed pages: columns inked over 25% of the page height (text <= 15%)
     col = cv2.dilate((keep > 0).sum(axis=0).astype(np.float32).reshape(1, -1), np.ones((1, 5), np.uint8)).ravel()
@@ -57,6 +87,7 @@ def detect(g, s, block, c, right_margin):
     if edge.any():
         edge = cv2.dilate(edge.astype(np.uint8).reshape(1, -1), np.ones((1, odd(15 * s)), np.uint8)).ravel() > 0
         keep[:, edge] = 0
+        beyond = [t for t in beyond if not edge[t[0]:t[0] + t[2]].any()]
     # figures / decorations: big components grown together
     figs = []
     if big.any():
@@ -82,11 +113,12 @@ def detect(g, s, block, c, right_margin):
     res = []
     px, py = int(15 * s), max(1, int(1 * s))
     for r in rows:
+        r = trim_edge_noise(r, W, s)
         x0 = min(t[0] for t in r); x1 = max(t[0] + t[2] for t in r)
         y0 = min(t[1] for t in r); y1 = max(t[1] + t[3] for t in r)
         if x1 - x0 < 25 * s:
             continue
-        res.append([x0 + px, y0 + py, x1 - px, y1 - py])
+        res.append(past_margin([x0 + px, y0 + py, x1 - px, y1 - py], beyond, s))
     res.sort(key=lambda t: (t[1] + t[3]) / 2)
     return res, figs, rules
 

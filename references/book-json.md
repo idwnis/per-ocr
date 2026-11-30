@@ -65,8 +65,20 @@ either weight. `build` regenerates the emboldened fonts by itself whenever `font
 Black bar + ornament + white title + page number (`page + page_offset`, Persian digits). Position,
 side (title left = even-type), ornament, number and title x are **measured on each scan**
 (`scripts/header.py`); pages without a bar (chapter openers) are left empty automatically, `skip`
-forces it. `titles` overrides the running title per page (new chapter). Give `"pages": {"2": [y_centre,
-ornament_edge_or_null, number_x, title_x, ornament_x_odd]}` only to pin values by hand
+forces it. `titles` overrides the running title of single pages.
+
+`page_offset`, `even_title` and `odd_title` are one value, or `{"<first page>": value}` applying from that
+page on (pages are PDF page numbers):
+```json
+"even_title": {"1": "فصل اول؛ کلیات", "36": "فصل دوم؛ ..."},
+"page_offset": {"1": 0, "36": 1, "126": 2, "197": 1}
+```
+Use the offset map when the scan leaves out blank pages (offset goes up) or has a page twice (goes down):
+check the printed number at each chapter start and on the last page.
+
+Coordinates by hand are `[y_centre, ornament_edge_or_null, number_x, title_x, ornament_x_odd]`
+(null edge = odd-type page). `"pin": {"111": [...]}` fixes single pages the measurement misses or gets wrong;
+all other pages are still measured. `"pages": {"2": [...]}` switches measurement off for the whole book
 (examples/fasl1 does, to reproduce its reference exactly). Measured against those hand-tuned values:
 edge ±5px, number ±6px, title ±3px (one page 11px), bar height ±4px.
 Don't transcribe the header's line boxes. Books with another running-head design: transcribe it as
@@ -74,8 +86,8 @@ Don't transcribe the header's line boxes. Books with another running-head design
 
 ## Layout knobs (rarely needed)
 - `box_override` `"page:box": {"x0":…, "x1":…}` — trim a line box that swallowed a pen mark or speck.
-- `lines.right_margin` — components right of this fraction of the width are ignored (marginal notes);
-  set `null` for books whose text reaches the right edge of the scan. Re-run `prep` after changing `lines`.
+- `lines.right_margin` — ink right of this fraction of the width is ignored (marginal notes) unless it
+  continues a line that reaches it; `null` keeps all of it. Re-run `prep` after changing `lines`.
 - `layout.auto_indent` (default true): body lines whose right edge sits 0.3–3 line pitches inside the
   page's right margin (fitted over the page, so residual tilt is ignored) become `i`/`ir`; `i`/`ir` lines at
   the margin become `j`/`r`. Each change is listed after `auto-indent:`. Set false to keep kinds as typed.
